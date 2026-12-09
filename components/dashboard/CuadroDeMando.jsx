@@ -18,12 +18,36 @@ import { calcularResumen } from "@/lib/stats";
 
 const SIN_TILDES = (texto) => slugify(texto);
 
+/**
+ * Nombres que llevan más de una persona en toda la lista (sin tildes ni
+ * mayúsculas). A esas personas se les muestra su Nº junto al nombre para
+ * distinguirlas: "Ana · nº 71".
+ */
+function nombresRepetidos(invitaciones) {
+  const veces = new Map();
+  for (const inv of invitaciones) {
+    for (const m of inv.miembros) {
+      const clave = SIN_TILDES(m.nombre);
+      veces.set(clave, (veces.get(clave) ?? 0) + 1);
+    }
+  }
+  return new Set([...veces].filter(([, n]) => n > 1).map(([clave]) => clave));
+}
+
+/** Nº discreto junto a un nombre repetido. */
+function Numero({ valor }) {
+  if (valor === null || valor === undefined) return null;
+  return <span className="ml-2 text-xs tracking-wide text-champagne">nº {valor}</span>;
+}
+
 /** Invitaciones → personas, con su grupo a mano. */
-function desenrollar(invitaciones) {
+function desenrollar(invitaciones, repetidos) {
   return invitaciones.flatMap((inv) =>
     inv.miembros.map((m, i) => ({
       clave: `${inv.id}-${i}`,
       nombre: m.nombre,
+      // Solo se enseña el Nº si el nombre está repetido en la lista.
+      numero: repetidos.has(SIN_TILDES(m.nombre)) ? m.numero : null,
       asistencia: m.asistencia,
       alergia: m.alergia,
       // El autobús es del grupo, pero solo cuenta para quien viene.
@@ -83,7 +107,10 @@ function Persona({ persona, children }) {
   return (
     <li className="flex items-start justify-between gap-4 py-3">
       <div className="min-w-0">
-        <p className="text-carbon">{persona.nombre}</p>
+        <p className="text-carbon">
+          {persona.nombre}
+          <Numero valor={persona.numero} />
+        </p>
         {persona.esGrupo && (
           <p className="mt-0.5 text-xs tracking-wide text-grafito">{persona.grupo.nombre}</p>
         )}
@@ -125,7 +152,7 @@ function Pestanas({ pestanas, activa, onCambiar }) {
 }
 
 /** Tarjeta de una invitación completa: resultado del buscador. */
-function TarjetaInvitacion({ invitacion }) {
+function TarjetaInvitacion({ invitacion, repetidos }) {
   const inv = invitacion;
   const alguienViene = inv.miembros.some((m) => m.asistencia === "Sí");
 
@@ -147,7 +174,10 @@ function TarjetaInvitacion({ invitacion }) {
         {inv.miembros.map((m, i) => (
           <li key={i} className="flex items-start justify-between gap-4 py-2.5">
             <div>
-              <p className="text-carbon">{m.nombre}</p>
+              <p className="text-carbon">
+                {m.nombre}
+                {repetidos.has(SIN_TILDES(m.nombre)) && <Numero valor={m.numero} />}
+              </p>
               {m.alergia && (
                 <p className="mt-0.5 text-sm text-grafito">
                   <span className="text-[10px] tracking-widest uppercase">Alergia · </span>
@@ -181,7 +211,8 @@ export default function CuadroDeMando({ invitados }) {
   const [tabActiva, setTabActiva] = useState("pendientes");
 
   const resumen = useMemo(() => calcularResumen(invitados), [invitados]);
-  const personas = useMemo(() => desenrollar(invitados), [invitados]);
+  const repetidos = useMemo(() => nombresRepetidos(invitados), [invitados]);
+  const personas = useMemo(() => desenrollar(invitados, repetidos), [invitados, repetidos]);
 
   // Búsqueda sin tildes ni mayúsculas, por nombre de persona o de invitación.
   const resultados = useMemo(() => {
@@ -228,7 +259,7 @@ export default function CuadroDeMando({ invitados }) {
             ) : (
               <ul className="space-y-4">
                 {resultados.map((inv) => (
-                  <TarjetaInvitacion key={inv.id} invitacion={inv} />
+                  <TarjetaInvitacion key={inv.id} invitacion={inv} repetidos={repetidos} />
                 ))}
               </ul>
             )}

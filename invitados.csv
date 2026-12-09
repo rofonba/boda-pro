@@ -7,8 +7,8 @@ Nº,Quién,Relación
 6,Manolo,Pareja 2
 7,Beatriz,Pareja 3
 8,Xabi,Pareja 3
-9,Esther,Pareja 4
-10,Abuelita,Pareja 4
+9,Esther,
+10,Abuela,
 11,Carlos,
 12,Víctor,Pareja 5
 13,Claire,Pareja 5
@@ -17,180 +17,195 @@ Nº,Quién,Relación
 16,Bernardino,
 17,Mercedes,Pareja 6
 18,Quique,Pareja 6
-19,Maricarmen,Pareja 7
+19,Mª Carmen,Pareja 7
 20,Jose luis,Pareja 7
 21,Pepe,Pareja 8
 22,Lola,Pareja 8
-23,Javi Aznar,Pareja 9
-24,Inma,Pareja 9
-25,Edu Nogués,Pareja 10
-26,Virginia Jarabo,Pareja 10
-27,Carmen,Pareja 11
-28,Pedro,Pareja 11
-29,Jorge,Pareja 63
-30,Marina,Pareja 63
-31,Nacho Muñoz,
-32,Pepe Mallent,
-33,Pepa,Pareja 12
-34,Manolo,Pareja 12
-35,Cristian,Pareja 13
-36,Lucía,Pareja 13
-37,Rafa,Pareja 14
-38,Amparo,Pareja 14
-39,Yolanda,Pareja 15
-40,Juanda,Pareja 15
-41,Leo,Pareja 15
-42,Carolina,Pareja 16
-43,Mario,Pareja 16
-44,Valentina,Pareja 16
-45,Mateo,Pareja 16
-46,Carmen,Pareja 17
-47,Juan Carlos,Pareja 17
-48,Mª Jose ,Pareja 18
-49,Ángel,Pareja 18
-50,Alex,
-51,Eva,
-52,Blanca,
-53,Nacho,
-54,Manolín,Pareja 19
-55,Isabel,Pareja 19
-56,Nacho,Pareja 20
-57,Inma,Pareja 20
-58,Tío Pepe,Pareja 21
-59,Carmensin,Pareja 21
-60,Tía Conchin,
-61,Begoña,Pareja 22
-62,Ximo,Pareja 22
-63,Cristina,Pareja 23
-64,Juan,Pareja 23
-65,Virginia,Pareja 24
-66,Javier,Pareja 24
-67,Inma,
-68,Mariano,
-69,Ana Narbona,
-70,Juan,
-71,Victor,
-72,Joan,
-73,Marcos,
-74,Claudia,
-75,Maricarmen,Pareja 26
-76,José,Pareja 26
-77,Cristina de Rosa,Pareja 27
-78,Erhardt,Pareja 27
-79,Pepa Company,
-80,Adela,Pareja 28
-81,José Luis,Pareja 28
-82,Cristina,Pareja 30
-83,Carlos,Pareja 30
-84,Ferran,Pareja 31
-85,Borja,Pareja 31
-86,Ana Mora,Pareja 32
-87,Nacho,Pareja 32
-88,Cameron,
-89,Gema,
-90,Luisa,Pareja 33
-91,Andrés,Pareja 33
-92,Macarena,Pareja 34
-93,Marcos,Pareja 34
-94,Marta Gimeno,
-95,Laura Rausell,Pareja 35
-96,Rodrigo,Pareja 35
-97,Joan De La Haba,
-98,Ana Briz,
-99,Mario,Pareja 36
-100,Memen,Pareja 36
-101,Marta,Pareja 37
-102,Mónica Arribas,
-103,Acompañante Mónica arribas,
-104,Paula,Pareja 38
-105,Josso,Pareja 38
-106,Mónica Gómez Lechón,
-107,Acompañante Moni,
-108,Shere,
-109,Andrea,Pareja 39
-110,David,Pareja 39
-111,Bea,Pareja 40
-112,Nacho,Pareja 40
-113,Tamara,
-114,Laura Liebana,
-115,Cris Rubio,
-116,Pata,
-117,Marta Herreros,
-118,Nerea Garcia,
-119,Mar Andrés,
-120,Iborra,
-121,Marcos,Pareja 41
-122,Natalia,Pareja 41
-123,Mateo,Pareja 42
-124,Sara,Pareja 42
-125,Juanan,Pareja 43
-126,Laura,Pareja 43
-127,Sarri,Pareja 44
-128,Olga,Pareja 44
-129,Muso,Pareja 37
-130,Bea,Pareja 45
-131,Miguel,Pareja 45
-132,Carlos Sánchez,
-133,Javier Dolz,Pareja 46
-134,Kiara,Pareja 46
-135,Esteban,Pareja 47
-136,Patri,Pareja 47
-137,Sergio Blas,Pareja 48
-138,Raquel,Pareja 48
-139,Richi,Pareja 49
-140,María,Pareja 49
-140,Nacho Vidal,
-141,Alberto Aires,Pareja 50
-142,Marta Lozano,Pareja 50
-143,Carlos Blasco,Pareja 51
-144,Esther,Pareja 51
-145,Pablo,Pareja 52
-146,Rosalía,Pareja 52
-147,Manu Seguí,Pareja 53
-148,Paula,Pareja 53
-149,Lluc,
-150,Acompañante Lluc,
-151,Rocío Sánchez,Pareja 54
-152,Edu,Pareja 54
-153,Pablo Sabater,
-154,Javi Sabater,
-155,Matt Bialosky,
-156,Myke ,
-157,James Day,
-158,Myke Moritz,
-159,Tucker Haun,
-160,Finn Harrens,
-161,Ezra,
-162,Salva,Pareja 55
-163,Luna,Pareja 55
-164,Juanfe,Pareja 56
-165,Cris,Pareja 56
-166,Sergio Acosta,
-167,Augusto,Pareja 57
-168,Mujer Augusto,Pareja 57
-169,Arancha,Pareja 58
-170,Javi,Pareja 58
-171,Jose Antonio Ruiz Laveda,Pareja 59
-172,Mujer Jose Antonio,Pareja 59
-173,Alvaro DPF,
-174,Marvin,Pareja 60
-175,Carol Cupas,Pareja 60
-176,Victor Martínez,Pareja 61
-177,Pareja Víctor,Pareja 61
-178,Álvaro Pastor,
-179,Jorge Pastor,
-180,Charlio,
-181,Pablo,
-182,Francisco,
-183,Enrique,Pareja 62
-184,Carmen,Pareja 62
-185,Isma,
-186,Noah,
-187,Victor Armas,
-188,Aroa,
-189,Ana,
-190,Kurt,
-191,Alvarito,
-192,Lozano,
-193,Delás,
-194,Quique Palop,
+23,Javi,Pareja 8
+24,Reyes,Pareja 8
+25,Javi Aznar,Pareja 9
+26,Inma,Pareja 9
+27,Eduardo,Pareja 10
+28,Virginia,Pareja 10
+29,Carmen,Pareja 11
+30,Pedro,Pareja 11
+31,Jorge,Pareja 11
+32,Marina,Pareja 11
+33,Nacho Muñoz,
+34,Pepe Mallent,
+35,Pepa,Pareja 12
+36,Manolo,Pareja 12
+37,Cristian,Pareja 13
+38,Lucia,Pareja 13
+39,Rafa,Pareja 14
+40,Amparo,Pareja 14
+41,Yolanda,Pareja 15
+42,Juanda,Pareja 15
+43,Leo,Pareja 15
+44,Carol,Pareja 16
+45,Mario,Pareja 16
+46,Valentina,Pareja 16
+47,Mateo,Pareja 16
+48,Carmensin,Pareja 17
+49,Juan Carlos,Pareja 17
+50,Mª Jose,Pareja 18
+51,Ángel,Pareja 18
+52,Alex,
+53,Eva,
+54,Blanca,
+55,Nacho,
+56,Manolín,Pareja 19
+57,Isabel,Pareja 19
+58,Inma,Pareja 20
+59,Nacho,Pareja 20
+60,Tio Pepe,Pareja 21
+61,Carmensin,Pareja 21
+62,Tia Conchin,
+63,Begoña,Pareja 22
+64,Ximo,Pareja 22
+65,Cristina,Pareja 23
+66,Juan,Pareja 23
+67,Virginia,Pareja 24
+68,Javier,Pareja 24
+69,Inma,
+70,Mariano,
+71,Ana,
+72,Juan,
+73,Victor,Pareja 4
+74,Joan,Pareja 4
+75,Marcos,
+76,Claudia,
+77,Mª Carmen,Pareja 25
+78,José,Pareja 25
+79,Cristina de Rosa,Pareja 26
+80,Erhardt,Pareja 26
+81,Pepa,
+82,Adela,Pareja 27
+83,Jose Luis,Pareja 27
+84,Sabinne,
+85,Aida,
+86,Cristina,Pareja 29
+87,Carlos,Pareja 29
+88,Ferran,Pareja 30
+89,Borja,Pareja 30
+90,Ana,Pareja 31
+91,Nacho,Pareja 31
+92,Cameron,
+93,Pilar,
+94,Gema,
+95,Luisa,
+96,Andrés,
+97,Macarena,
+98,Marcos pareja macarena,
+99,Marta Gimeno,
+100,Laura,Pareja 32
+101,Rodrigo,Pareja 32
+102,Joan,
+103,Ana,
+104,Quique Palop,
+105,Rosario,
+106,David,
+107,Pepe,
+108,Vicente,
+109,Tatay,
+110,Nuria,
+111,Honru,
+112,Malu,
+113,Mario,Pareja 33
+114,Memen,Pareja 33
+115,Marta,Pareja 34
+116,Moni,
+117,Paula,Pareja 35
+118,Josso,Pareja 35
+119,Moni,
+120,Ana,
+121,Patricia,
+122,Lucía,
+123,Shere,
+124,Andrea,Pareja 36
+125,David,Pareja 36
+126,Bea,Pareja 37
+127,Nacho,Pareja 37
+128,Tamara,
+129,Laura,
+130,Cris,
+131,Pata,
+132,Marta,
+133,Nerea,
+134,Mar,
+135,Iborra,
+136,Marcos,
+137,Mateo,Pareja 38
+138,Sara,Pareja 38
+139,Juanan,Pareja 39
+140,Laura,Pareja 39
+141,Sarri,Pareja 40
+142,Olga,Pareja 40
+143,Muso,Pareja 34
+144,Sánchez,
+145,Dolz,Pareja 41
+146,Kiara,Pareja 41
+147,Esteban,Pareja 42
+148,Patri,Pareja 42
+149,Blas,Pareja 43
+150,Raquel,Pareja 43
+151,Richi,Pareja 44
+152,María,Pareja 44
+153,Nacho,
+154,Alberto,Pareja 45
+155,Marta,Pareja 45
+156,Carlos,Pareja 46
+157,Esther,Pareja 46
+158,Pablo,Pareja 47
+159,Rosalía,Pareja 47
+160,Manu,Pareja 48
+161,Paula,Pareja 48
+162,Lluc,Pareja 49
+163,Acompañante Lluc,Pareja 49
+164,Rocío,Pareja 50
+165,Edu,Pareja 50
+166,Pablo,
+167,Javi,
+168,Matt Bialosky,
+169,Myke Sanderson,
+170,James Day,Pareja 51
+171,Abby,Pareja 51
+172,Myke Moritz,
+173,Zaha Wolve,
+174,Finn Harrens,
+175,Ezra,
+176,Salva,Pareja 52
+177,Luna,Pareja 52
+178,Juanfe,Pareja 53
+179,Cris,Pareja 53
+180,Sergio Acosta,
+181,Augusto,Pareja 54
+182,Mujer Augusto,Pareja 54
+183,Arancha,Pareja 55
+184,Javi,Pareja 55
+185,Jose Antonio,Pareja 56
+186,Mujer Jose Antonio,Pareja 56
+187,Marvin,Pareja 57
+188,Carol,Pareja 57
+189,Víctor,Pareja 58
+190,Acompañante,Pareja 58
+191,Álvaro Pastor,
+192,Jorge Pastor,
+193,Carlos Martínez,
+194,Pablo,
+195,Francisco,
+196,Enrique,Pareja 59
+197,Carmen,Pareja 59
+198,Isma,Pareja 60
+199,Mónica,Pareja 60
+200,Noah,
+201,Victor,
+202,Aroa,
+203,Ana,
+204,Kurt,
+205,Alvarito,
+206,Lozano,
+207,Delás,
+208,Pepe,
+209,Pablo,
+210,Raúl,

@@ -81,7 +81,7 @@ function validarTexto(valor, clave) {
  * de los miembros ya guardados (de los que se toman los nombres).
  *
  * @param {unknown} cuerpo
- * @param {Array<{nombre: string}>} miembrosGuardados
+ * @param {Array<{nombre: string, numero: number|null}>} miembrosGuardados
  * @returns {{ campos: object } | { error: string }}
  */
 function validar(cuerpo, miembrosGuardados) {
@@ -115,6 +115,7 @@ function validar(cuerpo, miembrosGuardados) {
 
     miembros.push({
       nombre: miembrosGuardados[i].nombre, // del documento, nunca del cuerpo
+      numero: miembrosGuardados[i].numero, // ídem
       asistencia,
       // Quien no viene no come: su alergia no aplica.
       alergia: asistencia === "Sí" ? alergia.valor : "",

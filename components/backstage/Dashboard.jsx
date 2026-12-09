@@ -37,7 +37,7 @@ export default function Dashboard({ user }) {
     // campos globales (autobús, canción) repetidos en cada miembro del grupo.
     const filas = invitados.flatMap((g) =>
       g.miembros.map((m) => [
-        g.numero ?? "",
+        m.numero ?? g.numero ?? "",
         m.nombre,
         g.nombre,
         `/?id=${g.id}`,

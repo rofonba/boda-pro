@@ -86,6 +86,7 @@ miembros. El **ID del documento es el `id` de la URL**
 | `numero`               | number  | `migrar.js`      | orden en la lista (nº del primer miembro)    |
 | `miembros[]`           | array   |                  | una entrada por persona, en orden            |
 | `miembros[].nombre`    | string  | `migrar.js`      | "Beatriz"                                    |
+| `miembros[].numero`    | number  | `migrar.js`      | Nº de esa persona en el listado              |
 | `miembros[].asistencia`| string  | el invitado      | `"Sí"` · `"No"` · `"Pendiente"`              |
 | `miembros[].alergia`   | string  | el invitado      | alergias de **esa** persona                  |
 | `autobus`              | boolean | el invitado      | global del grupo (solo cuenta para quien va) |

@@ -27,9 +27,11 @@
  *    ya enviadas (asistencia y alergia de cada miembro, autobús, canción).
  *    Un miembro nuevo en un grupo que ya existía entra como "Pendiente".
  *
- *  • SIN PÉRDIDAS — los grupos con el mismo nombre (hay tres "Inma") se
- *    desambiguan con sufijo, de modo que cada invitación tiene su propio
- *    documento. Ver lib/slug.js.
+ *  • SIN PÉRDIDAS — las invitaciones con el mismo nombre (hay cuatro "Ana"
+ *    que van solas) se diferencian con su Nº del listado (ana-71, ana-103…),
+ *    de modo que cada una tiene su propio documento y un enlace estable. El
+ *    nombre visible no cambia. Si aun así dos coincidieran, el script se
+ *    detiene en lugar de sobrescribir. Ver lib/slug.js.
  *
  *  • LIMPIEZA SEGURA — avisa de los documentos que quedaron huérfanos (por
  *    ejemplo al agrupar a dos personas que antes iban sueltas, o al cambiar
@@ -158,24 +160,24 @@ async function migrar() {
     ),
   }));
 
-  const slugs = slugsUnicos(grupos.map((g) => g.nombre));
+  const slugs = slugsUnicos(grupos);
   const invitados = grupos.map((g, i) => ({ ...g, slug: slugs[i].slug }));
 
   console.log(
     `\n✓ ${filas.length} personas leídas de ${ARCHIVO_CSV}, en ${invitados.length} invitaciones`
   );
 
-  const desambiguados = slugs.filter((s) => s.duplicado);
-  if (desambiguados.length) {
+  const repetidos = slugs.filter((s) => s.repetido);
+  if (repetidos.length) {
     console.log(
-      `\n⚠  ${desambiguados.length} invitaciones con el mismo nombre en el CSV. Les doy un\n` +
-        "   sufijo para que nadie se sobrescriba. Si quieres URLs más elegantes,\n" +
-        `   distingue esos nombres (o grupos) en ${ARCHIVO_CSV} y vuelve a ejecutar:\n`
+      `\nℹ  ${repetidos.length} invitaciones comparten nombre con otra. Su enlace lleva el Nº\n` +
+        "   del listado para diferenciarlas (el nombre visible no cambia):\n"
     );
-    desambiguados.forEach((s) => {
-      const inv = invitados.find((i) => i.slug === s.slug);
-      console.log(`   nº ${String(inv.numero).padStart(3)}  ${s.nombre.padEnd(26)} → /?id=${s.slug}`);
-    });
+    [...repetidos]
+      .sort((a, b) => a.base.localeCompare(b.base) || a.numero - b.numero)
+      .forEach((s) => {
+        console.log(`   nº ${String(s.numero).padStart(3)}  ${s.nombre.padEnd(26)} → /?id=${s.slug}`);
+      });
   }
 
   // Números de invitado repetidos: no rompen nada (el ID es el slug), pero
@@ -215,10 +217,12 @@ async function migrar() {
       if (previo) {
         // Solo la identidad. Las respuestas se conservan: cada miembro se
         // empareja por nombre con el guardado; si es nuevo, entra pendiente.
+        // El Nº de cada persona es identidad: se pone siempre el del CSV.
         const guardados = normalizarInvitacion(inv.slug, previo).miembros;
-        const miembros = nombres.map(
-          (nombre) => guardados.find((g) => g.nombre === nombre) ?? miembroVacio(nombre)
-        );
+        const miembros = inv.miembros.map((m) => ({
+          ...(guardados.find((g) => g.nombre === m.nombre) ?? miembroVacio(m.nombre)),
+          numero: m.numero,
+        }));
         lote.update(ref, { nombre: inv.nombre, numero: inv.numero, miembros });
         actualizados += 1;
         console.log(`   ↻ ${inv.slug.padEnd(28)} ${inv.nombre}  (${nombres.join(", ")})`);
@@ -226,7 +230,7 @@ async function migrar() {
         lote.set(ref, {
           nombre: inv.nombre,
           numero: inv.numero,
-          miembros: nombres.map(miembroVacio),
+          miembros: inv.miembros.map((m) => miembroVacio(m.nombre, m.numero)),
           autobus: false,
           cancion: "",
           creadoEn: new Date().toISOString(),
