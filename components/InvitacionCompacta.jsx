@@ -1,6 +1,7 @@
 "use client";
 
 import { BODA } from "@/lib/event";
+import CabeceraInvitacion, { CAJA_INVITACION } from "./CabeceraInvitacion";
 import GuestGreeting from "./GuestGreeting";
 import RsvpFormComplete from "./RsvpFormComplete";
 import KeyInfo from "./KeyInfo";
@@ -19,54 +20,80 @@ function Separator() {
   );
 }
 
+// Bloque de la entrada en cascada: `i` es su turno (70 ms entre bloques,
+// ver .cascada-bloque en globals.css).
+function Bloque({ i, className = "", children }) {
+  return (
+    <div className={`cascada-bloque ${className}`} style={{ "--i": i }}>
+      {children}
+    </div>
+  );
+}
+
 /**
  * "Modo invitación": lo que ve un invitado al entrar por su enlace personal.
  *
- * Vista limpia y enfocada, sin menú ni monograma: saludo, formulario de
+ * Vista limpia y enfocada, sin menú: cabecera, saludo, formulario de
  * confirmación, resumen de fecha y lugares, contacto, regalo y un botón para
  * pasar a la web completa. El cambio de vista lo gestiona HomeClient (estado
- * `modo`). Contacto y regalo son los mismos componentes de la web completa:
- * mismos datos (lib/event.js) y mismo estilo.
+ * `modo`). Contacto y regalo son los mismos componentes de la web completa.
  *
- * @param {{ onVerTodo: () => void }} props
+ * Está coordinada con el sobre (SobreAnimacion) a través de `entrada`:
+ *  • "cerrado":   sobre delante; todo oculto e inerte, solo se ve el fondo.
+ *  • "revelando": la tarjeta ya llegó arriba; los bloques entran en cascada.
+ *                 La cabecera real sigue oculta: la que se ve es la de la
+ *                 tarjeta, colocada exactamente encima.
+ *  • "fuera":     el sobre se ha desmontado y la cabecera real toma el relevo.
+ *
+ * @param {{ onVerTodo: () => void, entrada?: "cerrado" | "revelando" | "fuera" }} props
  */
-export default function InvitacionCompacta({ onVerTodo }) {
+export default function InvitacionCompacta({ onVerTodo, entrada = "fuera" }) {
   const { t } = useLanguage();
+  const oculta = entrada === "cerrado";
+
   return (
-    <main className="mx-auto w-full max-w-4xl px-3 pb-24 pt-10 sm:px-6 sm:pt-16">
-      {/* Cabecera breve: monograma y fecha, para situar al invitado */}
-      <header className="text-center">
-        <div className="font-script text-5xl text-carbon">{BODA.novios.monograma}</div>
-        <p className="mt-3 text-xs tracking-luxe text-grafito uppercase">
-          {t(`${BODA.fecha.dia} · ${BODA.fecha.largo}`, BODA.fecha.en)}
-        </p>
-      </header>
+    <main
+      inert={oculta}
+      className={`${CAJA_INVITACION} pb-24 pt-10 sm:pt-16 ${oculta ? "cascada-oculta" : "cascada-entra"}`}
+    >
+      {/* Cabecera breve: monograma y fecha. El sobre la localiza por el
+          atributo data-* para saber adónde llevar la tarjeta. */}
+      <CabeceraInvitacion
+        data-cabecera-invitacion
+        className={entrada === "fuera" ? "" : "opacity-0"}
+      />
 
       {/* Bienvenida (saludo dinámico con los nombres del grupo) */}
-      <GuestGreeting />
-
-      <Separator />
+      <Bloque i={0}>
+        <GuestGreeting />
+      </Bloque>
 
       {/* 1. Confirmación de asistencia */}
-      <RsvpFormComplete />
-
-      <Separator />
+      <Bloque i={1}>
+        <Separator />
+        <RsvpFormComplete />
+      </Bloque>
 
       {/* 2. Información de la boda: fecha, calendario, lugares y cómo llegar */}
-      <KeyInfo />
-
-      <Separator />
+      <Bloque i={2}>
+        <Separator />
+        <KeyInfo />
+      </Bloque>
 
       {/* 3. Contacto (teléfonos de lib/event.js) */}
-      <WhatsAppContact />
-
-      <Separator />
+      <Bloque i={3}>
+        <Separator />
+        <WhatsAppContact />
+      </Bloque>
 
       {/* 4. Regalo / luna de miel (IBAN de lib/event.js) */}
-      <GiftSection />
+      <Bloque i={4}>
+        <Separator />
+        <GiftSection />
+      </Bloque>
 
       {/* Pasar a la web completa */}
-      <div className="mt-12 flex flex-col items-center gap-6 text-center">
+      <Bloque i={5} className="mt-12 flex flex-col items-center gap-6 text-center">
         <button
           type="button"
           onClick={onVerTodo}
@@ -80,14 +107,16 @@ export default function InvitacionCompacta({ onVerTodo }) {
             "Schedule of the day, map, parking, dress code and frequently asked questions."
           )}
         </p>
-      </div>
+      </Bloque>
 
-      <footer className="mt-20 text-center">
-        <div className="font-script text-4xl text-carbon">{BODA.novios.monograma}</div>
-        <p className="mt-3 text-xs tracking-luxe text-grafito uppercase">
-          {t(BODA.fecha.largo, "15 May 2027")}
-        </p>
-      </footer>
+      <Bloque i={6}>
+        <footer className="mt-20 text-center">
+          <div className="font-script text-4xl text-carbon">{BODA.novios.monograma}</div>
+          <p className="mt-3 text-xs tracking-luxe text-grafito uppercase">
+            {t(BODA.fecha.largo, "15 May 2027")}
+          </p>
+        </footer>
+      </Bloque>
     </main>
   );
 }

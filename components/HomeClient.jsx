@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import GuestProvider from "./GuestProvider";
 import InvitacionCompacta from "./InvitacionCompacta";
 import InvitationPage from "./InvitationPage";
@@ -16,6 +16,9 @@ import SobreAnimacion from "./SobreAnimacion";
  *  • "invitacion": quien entra por su enlace personal ve primero el sobre
  *    (SobreAnimacion, una vez por sesión) y después solo lo esencial
  *    (saludo, formulario, fecha y lugares) y un botón para ver el resto.
+ *    El estado `sobre` coordina ambos: la invitación espera oculta bajo el
+ *    sobre ("cerrado"), entra en cascada cuando la tarjeta llega arriba
+ *    ("revelando") y toma el relevo al desmontarse el sobre ("fuera").
  *  • "web": la página completa. Es la vista por defecto si no hay enlace
  *    personal, y también si el ?id= no corresponde a ninguna invitación: en
  *    ese caso la web completa explica el problema y no deja al visitante
@@ -23,6 +26,10 @@ import SobreAnimacion from "./SobreAnimacion";
  */
 export default function HomeClient({ invitadoInicial, slug }) {
   const [modo, setModo] = useState(invitadoInicial ? "invitacion" : "web");
+
+  const [sobre, setSobre] = useState("cerrado");
+  const revelar = useCallback(() => setSobre((s) => (s === "cerrado" ? "revelando" : s)), []);
+  const sobreFuera = useCallback(() => setSobre("fuera"), []);
 
   const verTodo = () => {
     setModo("web");
@@ -34,8 +41,13 @@ export default function HomeClient({ invitadoInicial, slug }) {
     <GuestProvider invitadoInicial={invitadoInicial} slug={slug}>
       {modo === "invitacion" ? (
         <>
-          <SobreAnimacion id={invitadoInicial.id} nombre={invitadoInicial.nombre} />
-          <InvitacionCompacta onVerTodo={verTodo} />
+          <SobreAnimacion
+            id={invitadoInicial.id}
+            nombre={invitadoInicial.nombre}
+            onRevelar={revelar}
+            onFin={sobreFuera}
+          />
+          <InvitacionCompacta onVerTodo={verTodo} entrada={sobre} />
         </>
       ) : (
         <InvitationPage />

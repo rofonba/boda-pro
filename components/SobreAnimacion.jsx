@@ -1,76 +1,57 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import CabeceraInvitacion, { CAJA_INVITACION } from "./CabeceraInvitacion";
 import { useLanguage } from "./i18n/LanguageProvider";
 
 /**
  * Sobre de apertura para la invitación personalizada.
  *
- * Se superpone a la invitación compacta y, al tocarlo, se abre en 3D y se
- * desvanece. Solo lo monta HomeClient en "modo invitación", así que nunca
- * aparece en la web general (sin ?id=) ni en los paneles.
+ * Solo lo monta HomeClient en "modo invitación" (enlace con ?id= válido), así
+ * que nunca aparece en la web general ni en los paneles.
  *
- * La coreografía de apertura es una sola clase (.sobre-abriendo) que dispara
- * @keyframes sincronizados en globals.css: el compositor del navegador mueve
- * todas las piezas a la vez, sin pasos encadenados. Aquí solo queda un
- * setTimeout final para desmontar y liberar el scroll.
- * Con prefers-reduced-motion se salta la apertura y va directo a un fundido.
+ * No es una pantalla que tapa la página y luego se desvanece: el sobre flota
+ * sobre el fondo real mientras InvitacionCompacta espera debajo con todo
+ * oculto. Al abrirlo (toque o deslizar hacia arriba):
  *
- * Construcción (de atrás hacia delante): forro interior → tarjeta → tres
- * pliegues del bolsillo delantero (izquierdo, derecho, inferior) → sombra de
- * la solapa → solapa (con cara trasera propia para el giro 3D) → lacre.
- * El papel es crema fijo (día y noche): una carta de papel sobre el fondo
- * nocturno azul queda elegante y la tinta siempre se lee.
+ *  1. la solapa gira, la tarjeta sale y el cuerpo del sobre cae fuera;
+ *  2. la tarjeta lleva dentro una copia exacta de la cabecera de la invitación
+ *     y viaja hasta colocarse justo encima de la real (se mide en `abrir`);
+ *  3. su papel se funde con el fondo y avisa a la página (`onRevelar`) para
+ *     que los bloques entren en cascada;
+ *  4. se desmonta (`onFin`) y la cabecera real aparece en ese mismo render:
+ *     como ambas coinciden píxel a píxel, el relevo no se ve.
+ *
+ * La coreografía es una sola clase (.sobre-abriendo) que dispara animaciones
+ * de transform/opacity en globals.css; aquí solo hay dos temporizadores.
+ * Con prefers-reduced-motion no hay movimiento: un fundido corto y listo.
+ *
+ * Construcción (de atrás hacia delante): forro → tarjeta → bolsillo delantero
+ * (pliegues izquierdo, derecho e inferior, con el destinatario manuscrito) →
+ * sombra de la solapa → solapa (con cara trasera propia para el giro 3D) →
+ * lacre. El papel es crema fijo de día y de noche.
  */
 
-// ── Paleta del papel (fija, independiente del tema) ────────────────────────
-const PAPEL = "#fdfbf6";
-const PAPEL_SOMBRA = "#f3ecdd";
-const PAPEL_PLIEGUE = "#efe6d3";
-const TINTA = "#221f1a";
-const TINTA_SUAVE = "#6d685d";
+// ── Paleta fija del sobre ───────────────────────────────────────────────────
 const ORO = "#c8aa6e";
 const ORO_OSCURO = "#9c7d45";
 
-// ── Tiempos (ms). La duración total debe coincidir con --sobre-duracion ──
-const DURACION = 2300; // coreografía completa (globals.css)
-const DESMONTAR = 2350; // único setTimeout: desmonta y libera el scroll
+// ── Tiempos (ms). Deben coincidir con las animaciones de globals.css ───────
+const REVELAR = 1000; // la tarjeta ya está arriba: empieza la cascada
+const FIN = 1800; // todo ha terminado: se desmonta el sobre
 const FUNDIDO_REDUCIDO = 400; // con movimiento reducido
+const UMBRAL_DESLIZAR = 36; // px hacia arriba para abrir con el dedo
 
 // Geometría: la solapa ocupa el 55 % de la altura y su vértice está en el
 // centro horizontal. El lacre se centra exactamente en ese punto.
 const ALTURA_SOLAPA = 55;
 
+// Textura opcional (public/textures/papel-algodon.webp). next.config.mjs deja
+// aquí su ruta solo si el archivo existe; si no, queda el degradado.
+const TEXTURA = process.env.NEXT_PUBLIC_TEXTURA_PAPEL;
+const ESTILO_RAIZ = TEXTURA ? { "--papel-textura": `url("${TEXTURA}")` } : undefined;
+
 const claveSesion = (id) => `sobre_abierto_${id}`;
-
-// ── Textura de papel de algodón (SVG inline, sin imágenes externas) ─────────
-// Ruido fractal iluminado en diagonal: grano fino y verjurado muy sutil. Se
-// pinta por encima de cada capa de papel con mezcla "multiply" y poca opacidad.
-const TEXTURA_SVG = encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220">
-    <filter id="p" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="7" stitchTiles="stitch"/>
-      <feDiffuseLighting lighting-color="#ffffff" surfaceScale="1.4" diffuseConstant="1.1">
-        <feDistantLight azimuth="45" elevation="62"/>
-      </feDiffuseLighting>
-    </filter>
-    <rect width="100%" height="100%" filter="url(#p)"/>
-  </svg>`
-);
-
-function Textura({ opacidad = 0.28, className = "" }) {
-  return (
-    <span
-      aria-hidden
-      className={`pointer-events-none absolute inset-0 mix-blend-multiply ${className}`}
-      style={{
-        opacity: opacidad,
-        backgroundImage: `url("data:image/svg+xml,${TEXTURA_SVG}")`,
-        backgroundSize: "220px 220px",
-      }}
-    />
-  );
-}
 
 // ── Sello de lacre 3D (SVG con borde orgánico) ───────────────────────────────
 function SelloLacre() {
@@ -145,54 +126,27 @@ function SelloLacre() {
   );
 }
 
-// ── Micro-partículas doradas al romper el lacre ─────────────────────────────
-const PARTICULAS = [
-  { dx: "-46px", dy: "-38px", delay: 0, size: 4 },
-  { dx: "40px", dy: "-44px", delay: 40, size: 3 },
-  { dx: "-58px", dy: "6px", delay: 20, size: 3 },
-  { dx: "56px", dy: "2px", delay: 60, size: 4 },
-  { dx: "-30px", dy: "44px", delay: 30, size: 3 },
-  { dx: "28px", dy: "48px", delay: 70, size: 3 },
-  { dx: "4px", dy: "-60px", delay: 10, size: 2 },
-  { dx: "-8px", dy: "56px", delay: 50, size: 2 },
-];
-
-function Particulas() {
-  return (
-    <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2">
-      {PARTICULAS.map((p, i) => (
-        <span
-          key={i}
-          className="particula absolute rounded-full"
-          style={{
-            width: p.size,
-            height: p.size,
-            "--dx": p.dx,
-            "--dy": p.dy,
-            animationDelay: `${p.delay}ms`,
-            background: "radial-gradient(circle, #f3e4c0 0%, #c8aa6e 60%, transparent 100%)",
-            boxShadow: "0 0 6px rgba(200,170,110,0.9)",
-          }}
-        />
-      ))}
-    </span>
-  );
-}
-
 // ── Componente ──────────────────────────────────────────────────────────────
-export default function SobreAnimacion({ id, nombre }) {
+export default function SobreAnimacion({ id, nombre, onRevelar, onFin }) {
   const { t } = useLanguage();
   // "cerrado" → "abriendo" (o "cerrando" con movimiento reducido) → "fuera"
   const [fase, setFase] = useState("cerrado");
+  const raiz = useRef(null);
+  const copiaCabecera = useRef(null);
+  const inicioY = useRef(null);
+  const temporizadores = useRef([]);
 
   // Si ya se abrió en esta sesión (recarga, cambio de idioma…), no se repite.
   useEffect(() => {
     try {
-      if (sessionStorage.getItem(claveSesion(id))) setFase("fuera");
+      if (sessionStorage.getItem(claveSesion(id))) {
+        setFase("fuera");
+        onFin?.();
+      }
     } catch {
       // Sin sessionStorage se muestra igualmente; solo se repetiría al recargar.
     }
-  }, [id]);
+  }, [id, onFin]);
 
   // Sin scroll de fondo mientras el sobre esté delante.
   useEffect(() => {
@@ -204,6 +158,8 @@ export default function SobreAnimacion({ id, nombre }) {
     };
   }, [fase]);
 
+  useEffect(() => () => temporizadores.current.forEach(clearTimeout), []);
+
   const abrir = () => {
     if (fase !== "cerrado") return;
     try {
@@ -212,16 +168,49 @@ export default function SobreAnimacion({ id, nombre }) {
       // Da igual: el sobre se abre de todos modos.
     }
 
-    const reducirMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducirMovimiento) {
+    const despues = (fn, ms) => temporizadores.current.push(setTimeout(fn, ms));
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Sin movimiento: la página aparece ya y el sobre se funde encima.
+      onFin?.();
       setFase("cerrando");
-      setTimeout(() => setFase("fuera"), FUNDIDO_REDUCIDO);
+      despues(() => setFase("fuera"), FUNDIDO_REDUCIDO);
       return;
     }
 
-    // Una sola clase arranca toda la coreografía; un solo temporizador la cierra.
+    // Destino de la tarjeta: la distancia entre el centro de su copia de la
+    // cabecera y el centro de la cabecera real de la página.
+    if (window.scrollY !== 0) window.scrollTo({ top: 0, behavior: "instant" });
+    const real = document.querySelector("[data-cabecera-invitacion]")?.getBoundingClientRect();
+    const copia = copiaCabecera.current?.getBoundingClientRect();
+    if (real && copia && raiz.current) {
+      const dx = real.left + real.width / 2 - (copia.left + copia.width / 2);
+      const dy = real.top + real.height / 2 - (copia.top + copia.height / 2);
+      raiz.current.style.setProperty("--tarjeta-dx", `${dx}px`);
+      raiz.current.style.setProperty("--tarjeta-dy", `${dy}px`);
+    }
+
     setFase("abriendo");
-    setTimeout(() => setFase("fuera"), DESMONTAR);
+    despues(() => onRevelar?.(), REVELAR);
+    despues(() => {
+      setFase("fuera");
+      onFin?.();
+    }, FIN);
+  };
+
+  // Deslizar hacia arriba sobre cualquier punto de la pantalla también abre.
+  const alPulsar = (e) => {
+    inicioY.current = e.clientY;
+  };
+  const alMover = (e) => {
+    if (inicioY.current === null) return;
+    if (inicioY.current - e.clientY > UMBRAL_DESLIZAR) {
+      inicioY.current = null;
+      abrir();
+    }
+  };
+  const alSoltar = () => {
+    inicioY.current = null;
   };
 
   if (fase === "fuera") return null;
@@ -230,50 +219,50 @@ export default function SobreAnimacion({ id, nombre }) {
 
   return (
     <div
+      ref={raiz}
       role="dialog"
       aria-modal="true"
       aria-label={t("Invitación", "Invitation")}
-      className={`fixed inset-0 z-[90] flex flex-col items-center justify-center px-6 ${
+      onPointerDown={alPulsar}
+      onPointerMove={alMover}
+      onPointerUp={alSoltar}
+      onPointerCancel={alSoltar}
+      style={ESTILO_RAIZ}
+      className={`fixed inset-0 z-50 flex touch-none flex-col items-center justify-center overflow-hidden px-6 select-none ${
         abriendo ? "sobre-abriendo" : ""
       } ${fase === "cerrando" ? "sobre-cerrando" : ""}`}
     >
-      {/* Fondo y viñeta: se funden al final de la coreografía. El sobre y el
-          texto van fuera de esta capa para que la tarjeta no herede el fundido. */}
-      <div aria-hidden className="sobre-fondo sobre-pieza absolute inset-0 bg-marfil">
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.18) 100%)",
-          }}
-        />
-      </div>
+      {/* Viñeta suave para centrar la mirada; detrás se ve el fondo real */}
+      <div
+        aria-hidden
+        className="sobre-vineta sobre-pieza pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.16) 100%)",
+        }}
+      />
 
       {/* El sobre entero es el botón: vale tocar el papel o el lacre */}
       <button
         type="button"
         onClick={abrir}
-        disabled={abriendo}
+        disabled={fase !== "cerrado"}
         aria-label={t("Abrir el sobre", "Open the envelope")}
-        className="group relative w-full max-w-sm cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-champagne/60 disabled:cursor-default"
+        className="relative w-full max-w-sm cursor-pointer touch-none outline-none focus-visible:ring-2 focus-visible:ring-champagne/60 disabled:cursor-default"
       >
-        {/* Escena: da la perspectiva al giro de la solapa. No lleva transform
-            propio, así cada pieza (forro, tarjeta, bolsillo, solapa, lacre) es
-            hermana de las demás y su z-index decide el orden: la tarjeta puede
-            salir de DENTRO del bolsillo y luego pasar por delante. */}
-        <div className="relative aspect-[4/3] w-full" style={{ perspective: "1200px" }}>
-          {/* a) Forro interior: champán oscuro con textura */}
+        {/* Escena. No lleva transform propio: cada pieza es hermana de las
+            demás y su z-index decide el orden, de modo que la tarjeta sale de
+            DENTRO del bolsillo y por delante de la solapa ya abierta. */}
+        <div className="relative aspect-[4/3] w-full">
+          {/* a) Forro interior: champán oscuro */}
           <div
             className="sobre-cuerpo sobre-pieza absolute inset-0 overflow-hidden rounded-md"
             style={{
               zIndex: 0,
-              background:
-                "linear-gradient(160deg, #cdb582 0%, #b89a5e 45%, #a98a4f 100%)",
-              boxShadow: "0 30px 50px -22px rgba(0,0,0,0.55), 0 10px 18px -12px rgba(0,0,0,0.35)",
+              background: "linear-gradient(160deg, #cdb582 0%, #b89a5e 45%, #a98a4f 100%)",
+              boxShadow: "0 30px 50px -22px rgba(0,0,0,0.5), 0 10px 18px -12px rgba(0,0,0,0.3)",
             }}
           >
-            <Textura opacidad={0.4} />
-            {/* Sombra interior en el fondo del sobre */}
             <span
               aria-hidden
               className="absolute inset-0"
@@ -281,92 +270,83 @@ export default function SobreAnimacion({ id, nombre }) {
             />
           </div>
 
-          {/* b) Tarjeta interior: doble filete dorado, monograma y fecha */}
-          <div
-            className="sobre-tarjeta sobre-pieza absolute inset-x-7 top-5 bottom-5 rounded-[3px]"
-            style={{
-              backgroundColor: PAPEL,
-              zIndex: 1,
-              boxShadow: "0 1px 2px rgba(0,0,0,0.12), inset 0 0 0 1px rgba(255,255,255,0.9)",
-            }}
-          >
-            <Textura opacidad={0.22} className="rounded-[inherit]" />
-            {/* Doble borde fino dorado */}
-            <span
+          {/* b) Tarjeta interior. Tres capas: el papel (se funde al final), y
+              la cabecera de la invitación por duplicado (tinta → tema). */}
+          <div className="sobre-tarjeta sobre-pieza absolute inset-x-7 top-5 bottom-5" style={{ zIndex: 1 }}>
+            <div
               aria-hidden
-              className="absolute inset-2 rounded-[2px]"
-              style={{ boxShadow: `0 0 0 1px ${ORO}, inset 0 0 0 1px rgba(200,170,110,0.55)` }}
-            />
-            <span aria-hidden className="absolute inset-[13px] rounded-[1px]" style={{ boxShadow: `0 0 0 0.5px ${ORO_OSCURO}` }} />
-            <div className="relative flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+              className="sobre-tarjeta-papel sobre-papel sobre-pieza absolute inset-0 rounded-[3px]"
+              style={{
+                boxShadow:
+                  "0 18px 30px -16px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.12), inset 0 0 0 1px rgba(255,255,255,0.9)",
+              }}
+            >
+              {/* Doble filete dorado */}
               <span
-                className="font-serif text-3xl tracking-wide"
-                style={{ color: TINTA, textShadow: "0 1px 0 rgba(255,255,255,0.8)" }}
-              >
-                C &amp; R
-              </span>
-              <span className="h-px w-10" style={{ backgroundColor: ORO }} />
-              <span className="text-[10px] tracking-luxe uppercase" style={{ color: TINTA_SUAVE }}>
-                15 · 05 · 2027
-              </span>
+                className="absolute inset-2 rounded-[2px]"
+                style={{ boxShadow: `0 0 0 1px ${ORO}, inset 0 0 0 1px rgba(200,170,110,0.55)` }}
+              />
+              <span
+                className="absolute inset-[13px] rounded-[1px]"
+                style={{ boxShadow: `0 0 0 0.5px ${ORO_OSCURO}` }}
+              />
+            </div>
+
+            {/* Copia de la cabecera, centrada en la tarjeta y con la misma
+                caja que la página para que parta las líneas igual. Empieza
+                reducida (cabe en la tarjeta) y llega a tamaño real. */}
+            <div aria-hidden className="absolute top-1/2 left-1/2 w-screen -translate-x-1/2 -translate-y-1/2">
+              <div className="sobre-tarjeta-contenido sobre-pieza">
+                <div ref={copiaCabecera} className={`${CAJA_INVITACION} grid`}>
+                  <CabeceraInvitacion
+                    as="div"
+                    className="sobre-cabecera-tinta sobre-tinta sobre-pieza [grid-area:1/1]"
+                  />
+                  <CabeceraInvitacion
+                    as="div"
+                    className="sobre-cabecera-tema sobre-pieza [grid-area:1/1]"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
           {/* c) Bolsillo delantero: pliegues izquierdo, derecho e inferior */}
           <div className="sobre-cuerpo sobre-pieza absolute inset-0" style={{ zIndex: 2 }}>
-            {/* Pliegue izquierdo */}
             <div
-              className="absolute inset-0 overflow-hidden"
+              className="sobre-papel absolute inset-0"
               style={{
+                "--papel-angulo": "100deg",
                 clipPath: `polygon(0 0, 50% ${ALTURA_SOLAPA - 3}%, 0 100%)`,
-                background: `linear-gradient(100deg, ${PAPEL} 0%, ${PAPEL_SOMBRA} 100%)`,
-                filter: "drop-shadow(1px 0 1px rgba(0,0,0,0.06))",
               }}
-            >
-              <Textura />
-            </div>
-            {/* Pliegue derecho */}
+            />
             <div
-              className="absolute inset-0 overflow-hidden"
+              className="sobre-papel absolute inset-0"
               style={{
+                "--papel-angulo": "260deg",
                 clipPath: `polygon(100% 0, 50% ${ALTURA_SOLAPA - 3}%, 100% 100%)`,
-                background: `linear-gradient(260deg, ${PAPEL} 0%, ${PAPEL_PLIEGUE} 100%)`,
-                filter: "drop-shadow(-1px 0 1px rgba(0,0,0,0.06))",
               }}
-            >
-              <Textura />
-            </div>
-            {/* Pliegue inferior (en V), por encima de los laterales */}
-            <div
-              className="absolute inset-0 overflow-hidden rounded-b-md"
-              style={{
-                clipPath: `polygon(0 100%, 50% ${ALTURA_SOLAPA - 3}%, 100% 100%)`,
-                background: `linear-gradient(180deg, ${PAPEL_SOMBRA} 0%, ${PAPEL} 55%)`,
-                filter: "drop-shadow(0 -2px 2px rgba(0,0,0,0.10))",
-              }}
-            >
-              <Textura />
-              {/* Canto superior claro: grosor del papel */}
-              <span
-                aria-hidden
-                className="absolute inset-0"
+            />
+            {/* Pliegue inferior (en V), por encima de los laterales; la sombra
+                va en un envoltorio para que el clip-path no la recorte. */}
+            <div className="absolute inset-0" style={{ filter: "drop-shadow(0 -2px 2px rgba(0,0,0,0.10))" }}>
+              <div
+                className="sobre-papel absolute inset-0 rounded-b-md"
                 style={{
-                  background: `linear-gradient(180deg, rgba(255,255,255,0.9) 0, rgba(255,255,255,0) 2px)`,
+                  "--papel-angulo": "0deg",
+                  clipPath: `polygon(0 100%, 50% ${ALTURA_SOLAPA - 3}%, 100% 100%)`,
                 }}
               />
             </div>
 
-            {/* Nombre del invitado, sobre el pliegue inferior */}
-            <div className="absolute inset-x-0 bottom-0 flex h-[42%] flex-col items-center justify-center px-8 pt-6">
-              <span className="text-[10px] tracking-luxe uppercase" style={{ color: TINTA_SUAVE }}>
-                {t("Para", "For")}:
-              </span>
-              <span
-                className="mt-1 line-clamp-2 font-serif text-xl leading-snug sm:text-2xl"
-                style={{ color: TINTA, textShadow: "0 1px 0 rgba(255,255,255,0.7)" }}
-              >
-                {nombre}
-              </span>
+            {/* Destinatario, manuscrito sobre el pliegue inferior */}
+            <div className="absolute inset-x-0 bottom-0 flex h-[45%] items-center justify-center px-7 pt-5">
+              <p className="sobre-destinatario px-2 py-1 text-center font-script">
+                <span className="block text-[1.15rem] leading-none">{t("Para", "For")}:</span>
+                <span className="mt-1 line-clamp-2 px-1 pb-1 text-[1.7rem] leading-[1.15] sm:text-[1.9rem]">
+                  {nombre}
+                </span>
+              </p>
             </div>
           </div>
 
@@ -378,53 +358,56 @@ export default function SobreAnimacion({ id, nombre }) {
               height: `${ALTURA_SOLAPA + 4}%`,
               zIndex: 2,
               clipPath: "polygon(0 0, 100% 0, 50% 100%)",
-              background: "linear-gradient(180deg, rgba(0,0,0,0.0) 60%, rgba(0,0,0,0.22) 100%)",
+              background: "linear-gradient(180deg, rgba(0,0,0,0.0) 60%, rgba(0,0,0,0.2) 100%)",
               filter: "blur(3px)",
-              transform: "translateY(6px)",
+              transform: "translate3d(0, 6px, 0)",
             }}
           />
 
-          {/* d) Solapa superior: gira hacia atrás en 3D; cara frontal y trasera
-              separadas para que Safari iOS no muestre la cara equivocada. */}
+          {/* e) Solapa. El marco da la perspectiva (con el punto de fuga en el
+              centro del sobre), cae con el cuerpo y cambia de z-index al
+              abrirse; dentro, la solapa solo gira. Caras frontal y trasera
+              separadas para que Safari iOS no muestre la equivocada. */}
           <div
-            className="sobre-solapa sobre-pieza absolute inset-x-0 top-0 origin-top"
+            className="sobre-solapa-marco sobre-pieza absolute inset-x-0 top-0"
             style={{
               height: `${ALTURA_SOLAPA}%`,
               zIndex: 4,
-              transformStyle: "preserve-3d",
-              WebkitTransformStyle: "preserve-3d",
+              perspective: "1200px",
+              perspectiveOrigin: `50% ${(50 / ALTURA_SOLAPA) * 100}%`,
             }}
           >
-            {/* Cara frontal (papel) */}
             <div
-              className="absolute inset-0 overflow-hidden"
+              className="sobre-solapa absolute inset-0 origin-top"
               style={{
-                clipPath: "polygon(0 0, 100% 0, 50% 100%)",
-                background: `linear-gradient(180deg, ${PAPEL} 0%, ${PAPEL_SOMBRA} 70%, ${PAPEL_PLIEGUE} 100%)`,
-                backfaceVisibility: "hidden",
-                WebkitBackfaceVisibility: "hidden",
+                transformStyle: "preserve-3d",
+                WebkitTransformStyle: "preserve-3d",
+                willChange: "transform",
               }}
             >
-              <Textura />
-              {/* Canto superior claro: grosor del papel */}
-              <span
-                aria-hidden
-                className="absolute inset-x-0 top-0 h-px"
-                style={{ background: "rgba(255,255,255,0.95)" }}
+              {/* Cara frontal (papel) */}
+              <div
+                className="sobre-papel absolute inset-0"
+                style={{
+                  "--papel-angulo": "180deg",
+                  clipPath: "polygon(0 0, 100% 0, 50% 100%)",
+                  backfaceVisibility: "hidden",
+                  WebkitBackfaceVisibility: "hidden",
+                }}
               />
-            </div>
-            {/* Cara trasera (forro), ya girada 180º */}
-            <div
-              className="absolute inset-0 overflow-hidden"
-              style={{
-                clipPath: "polygon(0 0, 100% 0, 50% 100%)",
-                background: "linear-gradient(0deg, #b89a5e 0%, #cdb582 100%)",
-                transform: "rotateX(180deg)",
-                backfaceVisibility: "hidden",
-                WebkitBackfaceVisibility: "hidden",
-              }}
-            >
-              <Textura opacidad={0.4} />
+              {/* Cara trasera (forro), ya girada 180º. Gira sobre su propio
+                  centro, así que el triángulo va invertido para que coincida
+                  con la cara frontal una vez girado. */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  clipPath: "polygon(0 100%, 100% 100%, 50% 0)",
+                  background: "linear-gradient(180deg, #b89a5e 0%, #cdb582 100%)",
+                  transform: "rotateX(180deg)",
+                  backfaceVisibility: "hidden",
+                  WebkitBackfaceVisibility: "hidden",
+                }}
+              />
             </div>
           </div>
 
@@ -434,13 +417,12 @@ export default function SobreAnimacion({ id, nombre }) {
             style={{ top: `${ALTURA_SOLAPA}%`, zIndex: 5 }}
           >
             <SelloLacre />
-            {abriendo && <Particulas />}
           </div>
         </div>
       </button>
 
-      <p className="sobre-texto relative mt-10 animate-pulse text-xs tracking-luxe text-grafito uppercase">
-        {t("Toca el sobre para abrir", "Tap the envelope to open")}
+      <p className="sobre-texto relative mt-10 animate-pulse text-center text-xs tracking-luxe text-grafito uppercase">
+        {t("Toca o desliza hacia arriba para abrir", "Tap or swipe up to open")}
       </p>
     </div>
   );
