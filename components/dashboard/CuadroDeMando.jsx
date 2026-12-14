@@ -1,13 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  IMAGEN_WHATSAPP,
-  compartirInvitacion,
-  copiarImagenWhatsApp,
-  precargarImagenWhatsApp,
-  puedeCompartirFoto,
-} from "@/lib/mensajeWhatsApp";
+import { copiarAlPortapapeles, mensajeWhatsApp } from "@/lib/mensajeWhatsApp";
 import { slugify } from "@/lib/slug";
 import { calcularResumen } from "@/lib/stats";
 
@@ -23,8 +17,7 @@ import { calcularResumen } from "@/lib/stats";
  * grupo para el autobús, la canción y el enlace.
  *
  * Control de envíos (por INVITACIÓN, que es lo que se manda por WhatsApp):
- * cada una lleva un botón para compartir su mensaje (con la foto, en móvil;
- * copiando el texto, en escritorio) y su estado "Enviada". Para
+ * cada una lleva un botón para copiar su mensaje y su estado "Enviada". Para
  * cambiar ese estado hace falta `onMarcarEnviada` (lo pasan los dos paneles);
  * sin él, el estado se ve pero no se edita.
  *
@@ -176,121 +169,45 @@ const BOTON_ENVIO =
 const VERDE = "border-emerald-600/50 bg-emerald-600/10 text-emerald-600";
 const GRIS = "border-linea text-grafito";
 
-function IconoCompartir() {
+function IconoCopiar() {
   return (
-    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 15V4m0 0L8 8m4-4 4 4" />
-      <path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h9" strokeLinecap="round" />
     </svg>
   );
 }
 
-const AVISO_COPIADO = "Texto copiado (en móvil adjunta también la foto automáticamente)";
-
-/**
- * Botón "WhatsApp (Foto + Texto)" de una invitación.
- *
- * En móvil abre el menú nativo de compartir con la ilustración y el mensaje
- * personalizado; en escritorio copia el mensaje y lo avisa. La lógica está
- * en lib/mensajeWhatsApp.js.
- */
-function BotonWhatsApp({ id }) {
-  const [estado, setEstado] = useState("reposo"); // reposo | compartido | copiado | error
+/** Copia el mensaje de WhatsApp de una invitación; confirma durante 2 s. */
+function BotonCopiar({ id }) {
+  const [estado, setEstado] = useState("reposo"); // reposo | copiado | error
   const temporizador = useRef(null);
   useEffect(() => () => clearTimeout(temporizador.current), []);
 
-  const compartir = async () => {
-    const resultado = await compartirInvitacion(id);
-    clearTimeout(temporizador.current);
-    if (resultado === "cancelado") return setEstado("reposo");
-    setEstado(resultado);
-    temporizador.current = setTimeout(() => setEstado("reposo"), resultado === "copiado" ? 4000 : 2000);
-  };
-
-  const texto = {
-    reposo: "WhatsApp (Foto + Texto)",
-    compartido: "¡Compartido!",
-    copiado: "¡Texto copiado!",
-    error: "No se pudo copiar",
-  }[estado];
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={compartir}
-        className={`${BOTON_ENVIO} ${
-          estado === "compartido" || estado === "copiado"
-            ? VERDE
-            : estado === "error"
-              ? "border-red-400 text-red-600"
-              : "border-champagne/60 text-champagne hover:bg-champagne/15"
-        }`}
-      >
-        {estado === "reposo" && <IconoCompartir />}
-        <span>{texto}</span>
-      </button>
-      <span aria-live="polite" className={estado === "copiado" ? "order-last basis-full text-xs text-grafito" : "sr-only"}>
-        {estado === "copiado" ? AVISO_COPIADO : ""}
-      </span>
-    </>
-  );
-}
-
-/**
- * Accesos a la ilustración, arriba del panel: descargarla o copiarla para
- * pegarla a mano en WhatsApp Desktop (donde no se puede compartir con foto).
- */
-function ImagenWhatsApp() {
-  const [copia, setCopia] = useState("reposo"); // reposo | copiada | error
-  const [conFoto, setConFoto] = useState(null); // ¿este dispositivo comparte la foto?
-  const temporizador = useRef(null);
-
-  useEffect(() => {
-    // Deja la imagen descargada para que compartir sea inmediato al tocar.
-    precargarImagenWhatsApp();
-    puedeCompartirFoto().then(setConFoto);
-    return () => clearTimeout(temporizador.current);
-  }, []);
-
   const copiar = async () => {
-    setCopia((await copiarImagenWhatsApp()) ? "copiada" : "error");
+    const ok = await copiarAlPortapapeles(mensajeWhatsApp(id));
+    setEstado(ok ? "copiado" : "error");
     clearTimeout(temporizador.current);
-    temporizador.current = setTimeout(() => setCopia("reposo"), 2500);
+    temporizador.current = setTimeout(() => setEstado("reposo"), 2000);
   };
 
-  const estilo = `${BOTON_ENVIO} border-linea text-grafito hover:border-champagne/60 hover:text-champagne`;
-
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-linea bg-crema/40 p-3">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={IMAGEN_WHATSAPP}
-        alt="Ilustración de la invitación"
-        width={1086}
-        height={1448}
-        loading="lazy"
-        className="h-20 w-auto rounded border border-linea"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm text-carbon">Foto de la invitación</p>
-        <p className="mt-0.5 text-xs text-grafito">
-          {conFoto
-            ? "En este dispositivo, cada botón de WhatsApp la adjunta junto al texto."
-            : "En el ordenador se copia solo el texto: descarga o copia aquí la foto para pegarla en WhatsApp."}
-        </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <a href={IMAGEN_WHATSAPP} download="invitacion-cristina-y-roberto.jpg" className={estilo}>
-            Descargar imagen
-          </a>
-          <button type="button" onClick={copiar} className={copia === "copiada" ? `${BOTON_ENVIO} ${VERDE}` : estilo}>
-            <span aria-live="polite">
-              {copia === "copiada" ? "¡Imagen copiada!" : copia === "error" ? "No se pudo: descárgala" : "Copiar imagen"}
-            </span>
-          </button>
-        </div>
-      </div>
-    </div>
+    <button
+      type="button"
+      onClick={copiar}
+      className={`${BOTON_ENVIO} ${
+        estado === "copiado"
+          ? VERDE
+          : estado === "error"
+            ? "border-red-400 text-red-600"
+            : "border-champagne/60 text-champagne hover:bg-champagne/15"
+      }`}
+    >
+      {estado === "reposo" && <IconoCopiar />}
+      <span aria-live="polite">
+        {estado === "copiado" ? "¡Copiado!" : estado === "error" ? "No se pudo copiar" : "Copiar WhatsApp"}
+      </span>
+    </button>
   );
 }
 
@@ -347,7 +264,7 @@ function BotonEnviada({ invitacion, onMarcar }) {
 function AccionesEnvio({ invitacion, onMarcar, className = "" }) {
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>
-      <BotonWhatsApp id={invitacion.id} />
+      <BotonCopiar id={invitacion.id} />
       <BotonEnviada invitacion={invitacion} onMarcar={onMarcar} />
     </div>
   );
@@ -381,8 +298,6 @@ function ControlEnvios({ invitados, onMarcar }) {
           style={{ width: `${porcentaje(enviadas, total)}%` }}
         />
       </div>
-
-      <ImagenWhatsApp />
 
       <div role="group" aria-label="Filtrar por envío" className="mt-6 flex flex-wrap gap-2">
         {FILTROS_ENVIO.map((f) => {
