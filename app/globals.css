@@ -219,19 +219,20 @@ body {
    tarjeta, ya colocada píxel a píxel sobre la cabecera real.
 
    Coreografía (ms desde el toque; los tiempos de JS están en el componente):
-       0– 420  el lacre se hunde (0.94), se despega y se desvanece
-     180–1000  la solapa gira 180º (pasa detrás de la tarjeta a los 90º)
-     450–1850  la tarjeta sale y viaja hasta la cabecera de la invitación
-     600–1650  el sobre entero cae fuera de la pantalla
-    1100–1750  el papel de la tarjeta se funde con el fondo de la página
-    1100–…     los bloques de la invitación entran en cascada (70 ms entre sí)
-        1900   se desmonta el sobre
+       0– 450  el lacre se hunde (0.94), se despega y se desvanece
+     200–1250  la solapa gira 180º (pasa detrás de la tarjeta a los 90º)
+     850–2250  la tarjeta sale despacio y viaja hasta la cabecera real
+    1000–2250  el sobre entero desciende fuera de la pantalla
+    2000–2900  el papel de la tarjeta se funde con el fondo de la página
+    2000–…     los bloques de la invitación entran en cascada (95 ms entre sí)
+        3000   se desmonta el sobre
 
-   Solo se animan transform y opacity (compositor, 60 fps en Safari iOS), con
-   la misma curva de desaceleración larga para todo y sin rebotes. */
+   Ritmo pausado, ceremonial. Solo se animan transform y opacity (compositor,
+   60 fps en Safari iOS), con desaceleraciones largas y sin rebotes. */
 
 :root {
-  --curva-apple: cubic-bezier(0.16, 1, 0.3, 1);
+  --curva-seda: cubic-bezier(0.22, 1, 0.36, 1); /* sale decidida, frena largo */
+  --curva-inercia: cubic-bezier(0.45, 0, 0.15, 1); /* arranca despacio, frena largo */
 }
 
 /* Geometría. --sobre-vertice: altura a la que llega el pico de la solapa (y
@@ -344,33 +345,43 @@ body {
   justify-content: center;
   align-items: flex-end;
 }
-/* Tinta de estilográfica: sin sombras; "multiply" deja asomar la fibra */
+/* Tinta de estilográfica: sin sombras; "multiply" deja asomar la fibra.
+   --dest-nombre es el cuerpo del nombre. Los nombres medios y largos
+   (data-largo, lo pone el componente) van algo más contenidos y crecen con
+   el ancho de la pantalla, para aprovechar el sitio sin llegar a las
+   costuras diagonales. */
 .sobre-destinatario {
-  max-width: 52%;
-  color: #2c2a27;
-  opacity: 0.88;
+  /* 58 % y no más: a la altura del texto el pliegue mide ~63 % del ancho */
+  max-width: 58%;
+  color: #231f1b;
+  opacity: 0.94;
   transform: rotate(-1.5deg);
   mix-blend-mode: multiply;
   text-wrap: balance;
+  --dest-nombre: clamp(1.75rem, 8.2vw, 2.45rem);
+}
+.sobre-destinatario[data-largo="medio"] {
+  --dest-nombre: clamp(1.45rem, 7.8vw, 2.3rem);
+}
+.sobre-destinatario[data-largo="largo"] {
+  --dest-nombre: clamp(1.3rem, 7.4vw, 2.2rem);
 }
 .sobre-destinatario-para {
-  font-size: clamp(1rem, 4.6vw, 1.3rem);
+  font-size: calc(var(--dest-nombre) * 0.6);
 }
 .sobre-destinatario-nombre {
-  font-size: clamp(1.2rem, 6.2vw, 1.75rem);
+  font-size: var(--dest-nombre);
 }
 @media (orientation: landscape) {
   .sobre-destinatario-zona {
     align-items: center;
   }
   .sobre-destinatario {
-    max-width: min(60vw, 30rem);
+    max-width: min(64vw, 38rem);
+    --dest-nombre: clamp(2.2rem, 3.4vw, 2.9rem);
   }
-  .sobre-destinatario-para {
-    font-size: 1.3rem;
-  }
-  .sobre-destinatario-nombre {
-    font-size: 2.3rem;
+  .sobre-destinatario[data-largo] {
+    --dest-nombre: clamp(1.9rem, 3vw, 2.5rem);
   }
 }
 /* Móvil apaisado: muy poca altura. El pico sube, el lacre encoge y el texto
@@ -381,11 +392,11 @@ body {
     --sobre-fuga: 125%;
     --sobre-sello: 84px;
   }
-  .sobre-destinatario-para {
-    font-size: 1rem;
+  .sobre-destinatario {
+    --dest-nombre: 1.7rem;
   }
-  .sobre-destinatario-nombre {
-    font-size: 1.45rem;
+  .sobre-destinatario[data-largo] {
+    --dest-nombre: 1.4rem;
   }
 }
 .sobre-pastilla-zona {
@@ -411,8 +422,8 @@ body {
 /* ── Keyframes ── */
 @keyframes sobre-sello {
   0% { transform: scale3d(1, 1, 1); opacity: 1; }
-  38% { transform: scale3d(0.94, 0.94, 1); opacity: 1; }
-  100% { transform: scale3d(1.05, 1.05, 1); opacity: 0; }
+  42% { transform: scale3d(0.94, 0.94, 1); opacity: 1; }
+  100% { transform: scale3d(1.04, 1.04, 1); opacity: 0; }
 }
 @keyframes sobre-solapa {
   to { transform: rotateX(-180deg); }
@@ -443,20 +454,22 @@ body {
 }
 
 /* ── Disparo: una sola clase en la raíz arranca toda la coreografía ── */
-.sobre-abriendo .sobre-sello { animation: sobre-sello 420ms cubic-bezier(0.3, 0, 0.2, 1) forwards; }
-.sobre-abriendo .sobre-solapa { animation: sobre-solapa 820ms var(--curva-apple) 180ms forwards; }
-.sobre-abriendo .sobre-solapa-sombra { animation: sobre-desaparecer 260ms ease-out 180ms forwards; }
-.sobre-abriendo .sobre-cuerpo { animation: sobre-caer 1050ms cubic-bezier(0.6, 0, 0.35, 1) 600ms forwards; }
+.sobre-abriendo .sobre-sello { animation: sobre-sello 450ms cubic-bezier(0.3, 0, 0.2, 1) forwards; }
+.sobre-abriendo .sobre-solapa { animation: sobre-solapa 1050ms var(--curva-seda) 200ms forwards; }
+.sobre-abriendo .sobre-solapa-sombra { animation: sobre-desaparecer 420ms ease-out 200ms forwards; }
+.sobre-abriendo .sobre-cuerpo { animation: sobre-caer 1250ms cubic-bezier(0.5, 0, 0.3, 1) 1000ms forwards; }
+/* El cambio de z-index cae a los 337 ms: con esa curva, la solapa cruza los
+   90º al 13 % de su giro (200 + 1050 × 0,13). */
 .sobre-abriendo .sobre-solapa-marco {
   animation:
-    sobre-caer 1050ms cubic-bezier(0.6, 0, 0.35, 1) 600ms forwards,
-    sobre-solapa-z 1ms linear 265ms forwards;
+    sobre-caer 1250ms cubic-bezier(0.5, 0, 0.3, 1) 1000ms forwards,
+    sobre-solapa-z 1ms linear 337ms forwards;
 }
-.sobre-abriendo .sobre-tarjeta { animation: sobre-tarjeta 1400ms var(--curva-apple) 450ms forwards; }
-.sobre-abriendo .sobre-tarjeta-contenido { animation: sobre-tarjeta-contenido 1400ms var(--curva-apple) 450ms forwards; }
-.sobre-abriendo .sobre-tarjeta-papel { animation: sobre-papel-fundir 650ms var(--curva-apple) 1100ms forwards; }
-.sobre-abriendo .sobre-cabecera-tinta { animation: sobre-desaparecer 650ms var(--curva-apple) 1100ms forwards; }
-.sobre-abriendo .sobre-cabecera-tema { animation: sobre-aparecer 650ms var(--curva-apple) 1100ms forwards; }
+.sobre-abriendo .sobre-tarjeta { animation: sobre-tarjeta 1400ms var(--curva-inercia) 850ms forwards; }
+.sobre-abriendo .sobre-tarjeta-contenido { animation: sobre-tarjeta-contenido 1400ms var(--curva-inercia) 850ms forwards; }
+.sobre-abriendo .sobre-tarjeta-papel { animation: sobre-papel-fundir 900ms var(--curva-seda) 2000ms forwards; }
+.sobre-abriendo .sobre-cabecera-tinta { animation: sobre-desaparecer 900ms var(--curva-seda) 2000ms forwards; }
+.sobre-abriendo .sobre-cabecera-tema { animation: sobre-aparecer 900ms var(--curva-seda) 2000ms forwards; }
 
 /* Con movimiento reducido: solo un fundido corto de todo el sobre */
 .sobre-cerrando {
@@ -471,10 +484,10 @@ body {
   opacity: 0;
 }
 .cascada-entra .cascada-bloque {
-  animation: cascada-subir 800ms var(--curva-apple) calc(var(--i, 0) * 70ms) backwards;
+  animation: cascada-subir 900ms var(--curva-seda) calc(var(--i, 0) * 95ms) backwards;
 }
 @keyframes cascada-subir {
-  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes cascada-fundido {

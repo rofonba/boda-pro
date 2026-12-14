@@ -39,14 +39,20 @@ const ORO = "#c8aa6e";
 const ORO_OSCURO = "#9c7d45";
 
 // ── Tiempos (ms). Deben coincidir con las animaciones de globals.css ───────
-const REVELAR = 1100; // la tarjeta ya está arriba: empieza la cascada
-const FIN = 1900; // todo ha terminado: se desmonta el sobre
+const REVELAR = 2000; // la tarjeta ya está arriba: empieza la cascada
+const FIN = 3000; // todo ha terminado: se desmonta el sobre
 const FUNDIDO_REDUCIDO = 400; // con movimiento reducido
 const UMBRAL_DESLIZAR = 36; // px hacia arriba para abrir con el dedo
 
 const claveSesion = (id) => `sobre_abierto_${id}`;
 
-// ── Sello de lacre verde salvia (SVG) ───────────────────────────────────────
+// El pliegue inferior es un triángulo y el nombre va a mano y grande: los
+// nombres medios y largos (parejas, familias) se escriben algo más contenidos
+// para no llegar a las costuras. Los cuerpos están en globals.css.
+const largoDestinatario = (nombre = "") =>
+  nombre.length > 24 ? "largo" : nombre.length > 16 ? "medio" : undefined;
+
+// ── Sello de lacre en oro antiguo (SVG) ───────────────────────────────────────
 // Cera vertida de borde irregular, cuenco prensado en el centro y, en
 // relieve, dos ramas de laurel (arriba y abajo) y el monograma "C & R".
 
@@ -89,26 +95,26 @@ function SelloLacre() {
         <defs>
           {/* Cera: luz arriba a la izquierda, sombra abajo a la derecha */}
           <radialGradient id="lacre-cera" cx="34%" cy="28%" r="85%">
-            <stop offset="0%" stopColor="#93a894" />
-            <stop offset="28%" stopColor="#6f8573" />
-            <stop offset="55%" stopColor="#5f7363" />
-            <stop offset="82%" stopColor="#4e6152" />
-            <stop offset="100%" stopColor="#3b4b3f" />
+            <stop offset="0%" stopColor="#f3e2b0" />
+            <stop offset="22%" stopColor="#e4c983" />
+            <stop offset="52%" stopColor="#c6a253" />
+            <stop offset="80%" stopColor="#b48d3e" />
+            <stop offset="100%" stopColor="#7c5d1e" />
           </radialGradient>
           {/* Cuenco prensado: algo más oscuro y con la luz invertida */}
           <radialGradient id="lacre-cuenco" cx="62%" cy="68%" r="75%">
-            <stop offset="0%" stopColor="#677c6b" />
-            <stop offset="60%" stopColor="#586c5c" />
-            <stop offset="100%" stopColor="#495b4d" />
+            <stop offset="0%" stopColor="#c9a658" />
+            <stop offset="60%" stopColor="#b48d3e" />
+            <stop offset="100%" stopColor="#99772e" />
           </radialGradient>
           <linearGradient id="lacre-canto" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="rgba(20,30,22,0.7)" />
-            <stop offset="50%" stopColor="rgba(20,30,22,0.15)" />
-            <stop offset="100%" stopColor="rgba(225,240,225,0.55)" />
+            <stop offset="0%" stopColor="rgba(92,66,16,0.85)" />
+            <stop offset="50%" stopColor="rgba(92,66,16,0.2)" />
+            <stop offset="100%" stopColor="rgba(255,244,210,0.7)" />
           </linearGradient>
           <linearGradient id="lacre-brillo" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="rgba(255,255,255,0)" />
-            <stop offset="50%" stopColor="rgba(255,255,255,0.3)" />
+            <stop offset="50%" stopColor="rgba(255,250,230,0.42)" />
             <stop offset="100%" stopColor="rgba(255,255,255,0)" />
           </linearGradient>
           <clipPath id="lacre-clip">
@@ -140,18 +146,18 @@ function SelloLacre() {
 
         {/* Cera vertida y su reborde grueso */}
         <path d={CERA} fill="url(#lacre-cera)" />
-        <path d={CERA} fill="none" stroke="rgba(235,245,235,0.32)" strokeWidth="1.1" />
-        <path d={CERA} fill="none" stroke="rgba(30,42,33,0.35)" strokeWidth="0.6" transform="translate(0.5 0.6)" />
+        <path d={CERA} fill="none" stroke="rgba(255,246,215,0.5)" strokeWidth="1.1" />
+        <path d={CERA} fill="none" stroke="rgba(92,66,16,0.45)" strokeWidth="0.6" transform="translate(0.5 0.6)" />
 
         {/* Cuenco prensado por el cuño */}
         <circle cx="50" cy="50" r="37" fill="url(#lacre-cuenco)" />
         <circle cx="50" cy="50" r="37" fill="none" stroke="url(#lacre-canto)" strokeWidth="1.8" />
-        <circle cx="50" cy="50" r="34.2" fill="none" stroke="rgba(225,240,225,0.16)" strokeWidth="0.5" />
+        <circle cx="50" cy="50" r="34.2" fill="none" stroke="rgba(255,244,210,0.22)" strokeWidth="0.5" />
 
         {/* Laurel y monograma en relieve */}
-        <use href="#lacre-motivo" transform="translate(0.6 0.8)" style={{ color: "rgba(28,40,31,0.75)" }} />
-        <use href="#lacre-motivo" transform="translate(-0.45 -0.55)" style={{ color: "rgba(232,244,232,0.5)" }} />
-        <use href="#lacre-motivo" style={{ color: "#869b88" }} />
+        <use href="#lacre-motivo" transform="translate(0.6 0.8)" style={{ color: "rgba(100,72,18,0.9)" }} />
+        <use href="#lacre-motivo" transform="translate(-0.45 -0.55)" style={{ color: "rgba(255,248,222,0.75)" }} />
+        <use href="#lacre-motivo" style={{ color: "#d2b064" }} />
 
         {/* Brillo especular que recorre el sello en reposo */}
         <g clipPath="url(#lacre-clip)">
@@ -344,7 +350,10 @@ export default function SobreAnimacion({ id, nombre, onRevelar, onFin }) {
 
           {/* Destinatario, manuscrito sobre el pliegue inferior */}
           <div className="sobre-destinatario-zona">
-            <p className="sobre-destinatario text-center font-script">
+            <p
+              className="sobre-destinatario text-center font-script"
+              data-largo={largoDestinatario(nombre)}
+            >
               <span className="sobre-destinatario-para block leading-none">{t("Para", "For")}:</span>
               <span className="sobre-destinatario-nombre mt-1 line-clamp-3 px-1 pb-1 leading-[1.12]">
                 {nombre}
