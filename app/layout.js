@@ -43,19 +43,12 @@ const pinyon = localFont({
 const TITULO = "Roberto & Cristina · 15 · 05 · 2027";
 const DESCRIPCION = "Nos casamos. Tenemos el placer de invitaros a celebrar nuestro día.";
 
-// Ilustración que acompaña al enlace cuando se pega en un chat (WhatsApp,
-// iMessage, Telegram…). Es la misma que se comparte desde el panel.
-const IMAGEN_ENLACE = {
-  url: "/images/invitacion-whatsapp.jpg",
-  width: 1086,
-  height: 1448,
-  alt: "Invitación de boda de Cristina y Roberto, 15 de mayo de 2027",
-};
-
+// La vista previa del enlace (WhatsApp, iMessage, Telegram…) va solo con
+// texto, a propósito: la imagen de la invitación se adjunta a mano junto al
+// mensaje. No añadir images aquí ni archivos opengraph-image/twitter-image.
 export const metadata = {
-  // Dirección definitiva (cristinayroberto.es redirige a www): con ella las
-  // rutas de las imágenes se convierten en URL completas, que es lo que
-  // exigen las vistas previas, y se le ahorra la redirección a quien las lee.
+  // Dirección definitiva (cristinayroberto.es redirige a www): base para
+  // convertir en URL completas las rutas relativas de los metadatos.
   metadataBase: new URL("https://www.cristinayroberto.es"),
   title: TITULO,
   description: DESCRIPCION,
@@ -65,13 +58,11 @@ export const metadata = {
     siteName: "Cristina y Roberto",
     title: TITULO,
     description: DESCRIPCION,
-    images: [IMAGEN_ENLACE],
   },
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
     title: TITULO,
     description: DESCRIPCION,
-    images: [IMAGEN_ENLACE],
   },
 };
 
