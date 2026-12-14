@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { copiarAlPortapapeles, mensajeWhatsApp } from "@/lib/mensajeWhatsApp";
 import { slugify } from "@/lib/slug";
 import { calcularResumen } from "@/lib/stats";
 
@@ -14,6 +15,16 @@ import { calcularResumen } from "@/lib/stats";
  * Todos los listados trabajan en PERSONAS: cada invitación (grupo) se
  * desenrolla en sus miembros, y cada persona conserva una referencia a su
  * grupo para el autobús, la canción y el enlace.
+ *
+ * Control de envíos (por INVITACIÓN, que es lo que se manda por WhatsApp):
+ * cada una lleva un botón para copiar su mensaje y su estado "Enviada". Para
+ * cambiar ese estado hace falta `onMarcarEnviada`, que solo pasa /backstage
+ * (con sesión); sin él, como en /dashboard, el estado se ve pero no se edita.
+ *
+ * @param {{
+ *   invitados: object[],
+ *   onMarcarEnviada?: (id: string, enviada: boolean) => Promise<void>,
+ * }} props
  */
 
 const SIN_TILDES = (texto) => slugify(texto);
@@ -67,7 +78,7 @@ const porcentaje = (parte, total) => (total ? Math.round((parte / total) * 100) 
 function Metricas({ asistencia }) {
   const { total } = asistencia;
   const metricas = [
-    { etiqueta: "Enviadas", valor: total, destacado: true },
+    { etiqueta: "Invitados", valor: total, destacado: true },
     { etiqueta: "Aceptadas", valor: asistencia.confirmados },
     { etiqueta: "Pendientes", valor: asistencia.pendientes },
     { etiqueta: "Rechazadas", valor: asistencia.rechazados },
@@ -151,8 +162,208 @@ function Pestanas({ pestanas, activa, onCambiar }) {
   );
 }
 
+// ── Envío por WhatsApp ──────────────────────────────────────────────────────
+
+const BOTON_ENVIO =
+  "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[10px] font-medium tracking-widest whitespace-nowrap uppercase transition-colors";
+const VERDE = "border-emerald-600/50 bg-emerald-600/10 text-emerald-600";
+const GRIS = "border-linea text-grafito";
+
+function IconoCopiar() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h9" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Copia el mensaje de WhatsApp de una invitación; confirma durante 2 s. */
+function BotonCopiar({ id }) {
+  const [estado, setEstado] = useState("reposo"); // reposo | copiado | error
+  const temporizador = useRef(null);
+  useEffect(() => () => clearTimeout(temporizador.current), []);
+
+  const copiar = async () => {
+    const ok = await copiarAlPortapapeles(mensajeWhatsApp(id));
+    setEstado(ok ? "copiado" : "error");
+    clearTimeout(temporizador.current);
+    temporizador.current = setTimeout(() => setEstado("reposo"), 2000);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={copiar}
+      className={`${BOTON_ENVIO} ${
+        estado === "copiado"
+          ? VERDE
+          : estado === "error"
+            ? "border-red-400 text-red-600"
+            : "border-champagne/60 text-champagne hover:bg-champagne/15"
+      }`}
+    >
+      {estado === "reposo" && <IconoCopiar />}
+      <span aria-live="polite">
+        {estado === "copiado" ? "¡Copiado!" : estado === "error" ? "No se pudo copiar" : "Copiar WhatsApp"}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Estado "Enviada" de una invitación. Con `onMarcar` es un botón que lo
+ * cambia en Firestore; sin él, una etiqueta de solo lectura.
+ */
+function BotonEnviada({ invitacion, onMarcar }) {
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+  const { id, enviada } = invitacion;
+  const texto = enviada ? "Enviada ✓" : onMarcar ? "Marcar enviada" : "Sin enviar";
+
+  if (!onMarcar) {
+    return <span className={`${BOTON_ENVIO} ${enviada ? VERDE : GRIS}`}>{texto}</span>;
+  }
+
+  const alternar = async () => {
+    setGuardando(true);
+    setError("");
+    try {
+      await onMarcar(id, !enviada);
+    } catch (e) {
+      setError(e?.message || "No se pudo guardar.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={alternar}
+        disabled={guardando}
+        aria-pressed={enviada}
+        title={enviada ? "Pulsa para desmarcarla" : "Pulsa cuando la hayas enviado"}
+        className={`${BOTON_ENVIO} disabled:opacity-50 ${
+          enviada ? VERDE : `${GRIS} hover:border-emerald-600/50 hover:text-emerald-600`
+        }`}
+      >
+        {guardando ? "Guardando…" : texto}
+      </button>
+      {error && (
+        <span role="alert" className="basis-full text-xs text-red-600">
+          {error}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Los dos controles de envío de una invitación, juntos. */
+function AccionesEnvio({ invitacion, onMarcar, className = "" }) {
+  return (
+    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+      <BotonCopiar id={invitacion.id} />
+      <BotonEnviada invitacion={invitacion} onMarcar={onMarcar} />
+    </div>
+  );
+}
+
+const FILTROS_ENVIO = [
+  { clave: "sin-enviar", titulo: "Sin enviar", pasa: (inv) => !inv.enviada },
+  { clave: "enviadas", titulo: "Enviadas", pasa: (inv) => inv.enviada },
+  { clave: "todas", titulo: "Todas", pasa: () => true },
+];
+
+/** Contador "Enviadas: X / N", filtro y lista de invitaciones para ir enviando. */
+function ControlEnvios({ invitados, onMarcar }) {
+  const [filtro, setFiltro] = useState("sin-enviar");
+  const total = invitados.length;
+  const enviadas = invitados.filter((inv) => inv.enviada).length;
+  const actual = FILTROS_ENVIO.find((f) => f.clave === filtro) ?? FILTROS_ENVIO[0];
+  const lista = invitados.filter(actual.pasa);
+
+  return (
+    <section className="mt-16">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <h2 className="text-[11px] tracking-luxe text-grafito uppercase">Envío por WhatsApp</h2>
+        <p className="font-serif text-2xl text-carbon">
+          Enviadas: <span className="text-champagne">{enviadas}</span> / {total}
+        </p>
+      </div>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-linea" aria-hidden>
+        <div
+          className="h-full rounded-full bg-emerald-600/70 transition-[width] duration-500"
+          style={{ width: `${porcentaje(enviadas, total)}%` }}
+        />
+      </div>
+
+      <div role="group" aria-label="Filtrar por envío" className="mt-6 flex flex-wrap gap-2">
+        {FILTROS_ENVIO.map((f) => {
+          const activo = f.clave === actual.clave;
+          return (
+            <button
+              key={f.clave}
+              type="button"
+              aria-pressed={activo}
+              onClick={() => setFiltro(f.clave)}
+              className={`rounded-full border px-4 py-2 text-[11px] tracking-luxe uppercase transition-colors ${
+                activo
+                  ? "border-champagne bg-champagne text-marfil"
+                  : "border-linea text-grafito hover:text-carbon"
+              }`}
+            >
+              {f.titulo}
+              <span className="ml-2 opacity-70">{invitados.filter(f.pasa).length}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {!onMarcar && (
+        <p className="mt-4 text-xs text-grafito">
+          Aquí el estado es de solo lectura (recarga para actualizarlo). Para marcar envíos entra en{" "}
+          <a href="/backstage" className="text-champagne underline">
+            /backstage
+          </a>
+          .
+        </p>
+      )}
+
+      {lista.length === 0 ? (
+        <p className="py-6 text-sm italic text-grafito">
+          {actual.clave === "sin-enviar" ? "¡Todas enviadas!" : "Ninguna todavía."}
+        </p>
+      ) : (
+        <ul className="mt-4 max-h-[34rem] divide-y divide-linea overflow-y-auto border-y border-linea">
+          {lista.map((inv) => (
+            <li key={inv.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 pr-1">
+              <div className="min-w-0">
+                <p className="text-carbon">
+                  <span className="mr-2 text-xs text-grafito">{inv.numero ?? "—"}</span>
+                  {inv.nombre}
+                </p>
+                <a
+                  href={`/?id=${inv.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-champagne underline"
+                >
+                  /?id={inv.id}
+                </a>
+              </div>
+              <AccionesEnvio invitacion={inv} onMarcar={onMarcar} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Tarjeta de una invitación completa: resultado del buscador. */
-function TarjetaInvitacion({ invitacion, repetidos }) {
+function TarjetaInvitacion({ invitacion, repetidos, onMarcar }) {
   const inv = invitacion;
   const alguienViene = inv.miembros.some((m) => m.asistencia === "Sí");
 
@@ -169,6 +380,8 @@ function TarjetaInvitacion({ invitacion, repetidos }) {
           /?id={inv.id}
         </a>
       </div>
+
+      <AccionesEnvio invitacion={inv} onMarcar={onMarcar} className="mt-3" />
 
       <ul className="mt-4 divide-y divide-linea border-y border-linea">
         {inv.miembros.map((m, i) => (
@@ -206,7 +419,7 @@ function TarjetaInvitacion({ invitacion, repetidos }) {
 
 // ── Cuadro de mando ─────────────────────────────────────────────────────────
 
-export default function CuadroDeMando({ invitados }) {
+export default function CuadroDeMando({ invitados, onMarcarEnviada }) {
   const [busqueda, setBusqueda] = useState("");
   const [tabActiva, setTabActiva] = useState("pendientes");
 
@@ -259,13 +472,21 @@ export default function CuadroDeMando({ invitados }) {
             ) : (
               <ul className="space-y-4">
                 {resultados.map((inv) => (
-                  <TarjetaInvitacion key={inv.id} invitacion={inv} repetidos={repetidos} />
+                  <TarjetaInvitacion
+                    key={inv.id}
+                    invitacion={inv}
+                    repetidos={repetidos}
+                    onMarcar={onMarcarEnviada}
+                  />
                 ))}
               </ul>
             )}
           </div>
         )}
       </section>
+
+      {/* ── Control de envíos por WhatsApp ── */}
+      <ControlEnvios invitados={invitados} onMarcar={onMarcarEnviada} />
 
       {/* ── Listados con nombres, por pestañas ── */}
       {(() => {
@@ -286,7 +507,12 @@ export default function CuadroDeMando({ invitados }) {
             titulo: "Pendientes",
             elementos: pendientes,
             vacio: "Todo el mundo ha contestado.",
-            fila: (p) => <Persona key={p.clave} persona={p}>{enlace(p)}</Persona>,
+            fila: (p) => (
+              <Persona key={p.clave} persona={p}>
+                {enlace(p)}
+                <AccionesEnvio invitacion={p.grupo} onMarcar={onMarcarEnviada} className="mt-2" />
+              </Persona>
+            ),
           },
           {
             clave: "confirmados",

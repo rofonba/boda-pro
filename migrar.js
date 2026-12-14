@@ -33,6 +33,11 @@
  *    nombre visible no cambia. Si aun así dos coincidieran, el script se
  *    detiene en lugar de sobrescribir. Ver lib/slug.js.
  *
+ *  • ENVÍOS PROTEGIDOS — los campos `enviada` y `fechaEnvio` (los pone el
+ *    panel al mandar el enlace por WhatsApp) no se tocan nunca. Además, una
+ *    invitación ya enviada conserva su enlace aunque cambie su nombre en el
+ *    CSV (ver lib/enlacesEnviados.js), y nunca se borra aunque quede huérfana.
+ *
  *  • LIMPIEZA SEGURA — avisa de los documentos que quedaron huérfanos (por
  *    ejemplo al agrupar a dos personas que antes iban sueltas, o al cambiar
  *    un nombre) y los borra solo si nadie había respondido. Si había
@@ -42,6 +47,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { COLECCION_INVITADOS, getDb } from "./lib/firebase.js";
+import { conservarSlugsEnviados } from "./lib/enlacesEnviados.js";
 import { haRespondido, miembroVacio, normalizarInvitacion } from "./lib/invitacion.js";
 import { slugsUnicos } from "./lib/slug.js";
 
@@ -198,6 +204,19 @@ async function migrar() {
   const existentes = new Map(existentesSnap.docs.map((d) => [d.id, d.data()]));
   console.log(`\n✓ ${existentes.size} documentos ya en Firestore`);
 
+  // Enlaces ya enviados: si el nombre ha cambiado en el CSV, se conserva el
+  // slug antiguo para que el enlace que tiene el invitado siga funcionando.
+  const enlacesConservados = conservarSlugsEnviados(invitados, existentes);
+  if (enlacesConservados.length) {
+    console.log(
+      `\nℹ  ${enlacesConservados.length} invitaciones ya enviadas han cambiado de nombre. Conservan su\n` +
+        "   enlace (el que ya tiene el invitado) y solo cambia el nombre visible:\n"
+    );
+    enlacesConservados.forEach(({ slugCsv, slugConservado }) => {
+      console.log(`   /?id=${slugConservado}   (el CSV daría /?id=${slugCsv})`);
+    });
+  }
+
   // ── 3. Escritura ─────────────────────────────────────────────────────────
   // Un lote de Firestore admite 500 operaciones; troceamos por seguridad.
   const TAMANO_LOTE = 400;
@@ -216,13 +235,23 @@ async function migrar() {
 
       if (previo) {
         // Solo la identidad. Las respuestas se conservan: cada miembro se
-        // empareja por nombre con el guardado; si es nuevo, entra pendiente.
-        // El Nº de cada persona es identidad: se pone siempre el del CSV.
+        // empareja por nombre con el guardado; si no está, por su Nº (es la
+        // misma persona con el nombre corregido, p. ej. "Acompañante" →
+        // "Marta"), siempre que ese guardado no siga en el grupo con su
+        // nombre. Si es nuevo de verdad, entra pendiente.
+        // El Nº y el nombre de cada persona son identidad: mandan los del CSV.
         const guardados = normalizarInvitacion(inv.slug, previo).miembros;
         const miembros = inv.miembros.map((m) => ({
-          ...(guardados.find((g) => g.nombre === m.nombre) ?? miembroVacio(m.nombre)),
+          ...(guardados.find((g) => g.nombre === m.nombre) ??
+            guardados.find(
+              (g) => g.numero !== null && g.numero === m.numero && !nombres.includes(g.nombre)
+            ) ??
+            miembroVacio(m.nombre)),
+          nombre: m.nombre,
           numero: m.numero,
         }));
+        // update() solo escribe estas tres claves: autobús, canción, `enviada`
+        // y `fechaEnvio` quedan como estaban.
         lote.update(ref, { nombre: inv.nombre, numero: inv.numero, miembros });
         actualizados += 1;
         console.log(`   ↻ ${inv.slug.padEnd(28)} ${inv.nombre}  (${nombres.join(", ")})`);
@@ -265,7 +294,11 @@ async function migrar() {
         inv.cancion !== "" ||
         inv.miembros.some((m) => m.alergia !== "");
 
-      if (respondio) {
+      if (inv.enviada) {
+        // Su enlace ya está en manos del invitado: borrarlo lo rompería.
+        conservados.push(id);
+        console.log(`   ⛔ ${id.padEnd(28)} CONSERVADO — su enlace ya se envió por WhatsApp`);
+      } else if (respondio) {
         conservados.push(id);
         console.log(`   ⛔ ${id.padEnd(28)} CONSERVADO — este invitado ya había respondido`);
       } else {
@@ -288,7 +321,7 @@ async function migrar() {
   if (conservados.length) {
     console.log(
       "\n⛔ Revisa a mano estos documentos: ya no están en el CSV pero tienen\n" +
-        "   respuestas guardadas, así que no los he tocado:"
+        "   respuestas guardadas o su enlace ya se envió, así que no los he tocado:"
     );
     conservados.forEach((id) => console.log(`   ${id}`));
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { signOut } from "firebase/auth";
 import { getAuthClient } from "@/lib/firebaseClient";
 import { subscribeGuests } from "@/lib/guests";
@@ -17,7 +17,8 @@ const resumirMiembros = (inv, campo, vacio = "—") =>
  *
  * Muestra el mismo resumen que /dashboard (mismo componente, mismo cálculo),
  * pero actualizándose en tiempo real y con la tabla completa de invitados y la
- * exportación a CSV.
+ * exportación a CSV. Es también el único sitio desde el que se puede marcar
+ * una invitación como enviada (hace falta la sesión).
  */
 export default function Dashboard({ user }) {
   const [invitados, setInvitados] = useState(null);
@@ -27,11 +28,30 @@ export default function Dashboard({ user }) {
     return subscribeGuests(setInvitados, (e) => setError(e.message));
   }, []);
 
+  // Marca/desmarca una invitación como enviada. Va por la API (que verifica
+  // la sesión y escribe con el Admin SDK); el cambio vuelve solo por la
+  // suscripción en tiempo real, aquí y en el móvil de quien más esté mirando.
+  const marcarEnviada = useCallback(
+    async (id, enviada) => {
+      const token = await user.getIdToken();
+      const respuesta = await fetch("/api/guests/enviada", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ id, enviada }),
+      });
+      if (!respuesta.ok) {
+        const cuerpo = await respuesta.json().catch(() => ({}));
+        throw new Error(cuerpo.error || "No se pudo guardar.");
+      }
+    },
+    [user]
+  );
+
   const csv = useMemo(() => {
     if (!invitados) return "";
 
     const escapar = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const cabecera = ["Nº", "Nombre", "Invitación", "Enlace", "Asistencia", "Autobús", "Alergia", "Canción"];
+    const cabecera = ["Nº", "Nombre", "Invitación", "Enlace", "Enviada", "Asistencia", "Autobús", "Alergia", "Canción"];
 
     // Una fila por PERSONA (lo que necesita el catering), con el enlace y los
     // campos globales (autobús, canción) repetidos en cada miembro del grupo.
@@ -41,6 +61,7 @@ export default function Dashboard({ user }) {
         m.nombre,
         g.nombre,
         `/?id=${g.id}`,
+        g.enviada ? "Sí" : "No",
         m.asistencia,
         m.asistencia === "Sí" && g.autobus ? "Sí" : "No",
         m.alergia,
@@ -93,7 +114,7 @@ export default function Dashboard({ user }) {
         invitados && (
           <>
             <div className="mt-16">
-              <CuadroDeMando invitados={invitados} />
+              <CuadroDeMando invitados={invitados} onMarcarEnviada={marcarEnviada} />
             </div>
 
             <section className="mt-16">
@@ -112,12 +133,13 @@ export default function Dashboard({ user }) {
               </div>
 
               <div className="mt-6 overflow-x-auto">
-                <table className="w-full min-w-[44rem] text-left text-sm">
+                <table className="w-full min-w-[48rem] text-left text-sm">
                   <thead className="border-b border-linea text-[11px] tracking-luxe text-grafito uppercase">
                     <tr>
                       <th className="py-3 pr-4">Nº</th>
                       <th className="py-3 pr-4">Invitación</th>
                       <th className="py-3 pr-4">Enlace</th>
+                      <th className="py-3 pr-4">Enviada</th>
                       <th className="py-3 pr-4">Asistencia</th>
                       <th className="py-3 pr-4">Autobús</th>
                       <th className="py-3 pr-4">Alergia</th>
@@ -138,6 +160,9 @@ export default function Dashboard({ user }) {
                           >
                             /?id={g.id}
                           </a>
+                        </td>
+                        <td className={`py-3 pr-4 ${g.enviada ? "text-emerald-600" : "text-grafito"}`}>
+                          {g.enviada ? "Sí ✓" : "—"}
                         </td>
                         <td className="py-3 pr-4 text-carbon">{resumirMiembros(g, "asistencia")}</td>
                         <td className="py-3 pr-4 text-grafito">{g.autobus ? "Sí" : "—"}</td>
