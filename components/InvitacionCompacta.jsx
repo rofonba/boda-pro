@@ -54,10 +54,13 @@ export default function InvitacionCompacta({ onVerTodo, entrada = "fuera" }) {
   return (
     <main
       inert={oculta}
-      className={`${CAJA_INVITACION} pb-24 pt-10 sm:pt-16 ${oculta ? "cascada-oculta" : "cascada-entra"}`}
+      className={`${CAJA_INVITACION} pb-24 pt-20 sm:pt-16 ${oculta ? "cascada-oculta" : "cascada-entra"}`}
     >
       {/* Cabecera breve: monograma y fecha. El sobre la localiza por el
-          atributo data-* para saber adónde llevar la tarjeta. */}
+          atributo data-* para saber adónde llevar la tarjeta (la mide en el
+          momento de abrir, así que el margen superior puede cambiarse aquí
+          sin tocar el sobre). En móvil el pt-20 de <main> la deja por debajo
+          del selector ES/EN, que es fijo y si no rozaría el monograma. */}
       <CabeceraInvitacion
         data-cabecera-invitacion
         className={entrada === "fuera" ? "" : "opacity-0"}
