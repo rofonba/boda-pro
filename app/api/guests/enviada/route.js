@@ -1,39 +1,46 @@
 /**
- * Marcar una invitación como enviada (o no) — SOLO con sesión de /backstage.
+ * Marcar una invitación como enviada (o no) — lo usan /dashboard y /backstage.
  *
  *   PATCH /api/guests/enviada
- *   Authorization: Bearer <ID token de Firebase Authentication>
  *   { "id": "beatriz-y-xavi", "enviada": true }
  *
- * A diferencia de /api/guests (público, para el RSVP), aquí se exige la
- * sesión: el token se verifica con el Admin SDK. Así nadie de fuera puede
- * alterar nuestro control de envíos, y no hace falta abrir las reglas de
- * Firestore a escrituras desde el navegador.
+ * Sin sesión, igual que /dashboard (que tampoco tiene contraseña). La
+ * escritura se hace aquí, en el servidor, con el Admin SDK, y está acotada:
+ *
+ *  • solo toca `enviada` y `fechaEnvio`; nada del RSVP ni de la identidad;
+ *  • la invitación tiene que existir (no se pueden crear documentos);
+ *  • `enviada` tiene que ser un booleano;
+ *  • solo se aceptan peticiones hechas desde la propia web (cabecera Origin),
+ *    para que otra página no pueda dispararlas desde el navegador de alguien.
+ *
+ * Lo que NO impide: quien conozca esta dirección puede marcar o desmarcar
+ * envíos a mano. Es el mismo nivel de protección que tiene /dashboard.
  *
  * Al marcar se guarda `fechaEnvio` con la hora del servidor; al desmarcar se
- * elimina. El panel lo ve al instante por su suscripción en tiempo real.
+ * elimina. Los paneles lo ven al instante por su suscripción en tiempo real.
  */
 
 import { FieldValue } from "firebase-admin/firestore";
 import { COLECCION_INVITADOS } from "@/lib/constantes";
-import { getAdminAuth, getDb } from "@/lib/firebase";
+import { getDb } from "@/lib/firebase";
 
 const json = (cuerpo, estado = 200) =>
   Response.json(cuerpo, { status: estado, headers: { "Cache-Control": "no-store" } });
 
-export async function PATCH(request) {
-  // ── Sesión ──
-  const cabecera = request.headers.get("authorization") ?? "";
-  const token = cabecera.startsWith("Bearer ") ? cabecera.slice(7).trim() : "";
-  if (!token) return json({ error: "Falta la sesión." }, 401);
-
+/** ¿La petición viene de esta misma web? (Los navegadores mandan Origin en un PATCH.) */
+function mismoOrigen(request) {
+  const origen = request.headers.get("origin");
+  if (!origen) return true; // herramientas sin navegador: no hay otra web de por medio
   try {
-    await getAdminAuth().verifyIdToken(token);
+    return new URL(origen).host === request.headers.get("host");
   } catch {
-    return json({ error: "Sesión no válida o caducada. Vuelve a entrar." }, 401);
+    return false;
   }
+}
 
-  // ── Cuerpo ──
+export async function PATCH(request) {
+  if (!mismoOrigen(request)) return json({ error: "Origen no permitido." }, 403);
+
   let cuerpo;
   try {
     cuerpo = await request.json();
@@ -47,7 +54,6 @@ export async function PATCH(request) {
     return json({ error: "'enviada' debe ser true o false." }, 400);
   }
 
-  // ── Escritura ──
   try {
     const ref = getDb().collection(COLECCION_INVITADOS).doc(id);
     if (!(await ref.get()).exists) return json({ error: "Invitación no encontrada." }, 404);

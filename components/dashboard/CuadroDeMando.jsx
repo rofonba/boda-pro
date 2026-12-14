@@ -18,8 +18,8 @@ import { calcularResumen } from "@/lib/stats";
  *
  * Control de envíos (por INVITACIÓN, que es lo que se manda por WhatsApp):
  * cada una lleva un botón para copiar su mensaje y su estado "Enviada". Para
- * cambiar ese estado hace falta `onMarcarEnviada`, que solo pasa /backstage
- * (con sesión); sin él, como en /dashboard, el estado se ve pero no se edita.
+ * cambiar ese estado hace falta `onMarcarEnviada` (lo pasan los dos paneles);
+ * sin él, el estado se ve pero no se edita.
  *
  * @param {{
  *   invitados: object[],
@@ -320,16 +320,6 @@ function ControlEnvios({ invitados, onMarcar }) {
           );
         })}
       </div>
-
-      {!onMarcar && (
-        <p className="mt-4 text-xs text-grafito">
-          Aquí el estado es de solo lectura (recarga para actualizarlo). Para marcar envíos entra en{" "}
-          <a href="/backstage" className="text-champagne underline">
-            /backstage
-          </a>
-          .
-        </p>
-      )}
 
       {lista.length === 0 ? (
         <p className="py-6 text-sm italic text-grafito">

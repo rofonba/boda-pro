@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { signOut } from "firebase/auth";
 import { getAuthClient } from "@/lib/firebaseClient";
+import { marcarEnviada } from "@/lib/enviadas";
 import { subscribeGuests } from "@/lib/guests";
 import CuadroDeMando from "@/components/dashboard/CuadroDeMando";
 
@@ -17,8 +18,7 @@ const resumirMiembros = (inv, campo, vacio = "—") =>
  *
  * Muestra el mismo resumen que /dashboard (mismo componente, mismo cálculo),
  * pero actualizándose en tiempo real y con la tabla completa de invitados y la
- * exportación a CSV. Es también el único sitio desde el que se puede marcar
- * una invitación como enviada (hace falta la sesión).
+ * exportación a CSV.
  */
 export default function Dashboard({ user }) {
   const [invitados, setInvitados] = useState(null);
@@ -27,25 +27,6 @@ export default function Dashboard({ user }) {
   useEffect(() => {
     return subscribeGuests(setInvitados, (e) => setError(e.message));
   }, []);
-
-  // Marca/desmarca una invitación como enviada. Va por la API (que verifica
-  // la sesión y escribe con el Admin SDK); el cambio vuelve solo por la
-  // suscripción en tiempo real, aquí y en el móvil de quien más esté mirando.
-  const marcarEnviada = useCallback(
-    async (id, enviada) => {
-      const token = await user.getIdToken();
-      const respuesta = await fetch("/api/guests/enviada", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ id, enviada }),
-      });
-      if (!respuesta.ok) {
-        const cuerpo = await respuesta.json().catch(() => ({}));
-        throw new Error(cuerpo.error || "No se pudo guardar.");
-      }
-    },
-    [user]
-  );
 
   const csv = useMemo(() => {
     if (!invitados) return "";

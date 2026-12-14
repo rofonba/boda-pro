@@ -2,13 +2,14 @@
 //
 // Sin contraseña ni login: se entra y se ve. Es un Server Component, así que
 // lee Firestore directamente en el servidor y le pasa la lista completa al
-// cuadro de mando (cliente), que busca y filtra en memoria: no hay petición
-// extra desde el navegador ni estado de "cargando".
+// panel (cliente), que la pinta al instante, sin estado de "cargando", y
+// después se suscribe a Firestore para seguir los cambios en tiempo real
+// (ver DashboardVivo). Desde aquí se gestiona también el envío por WhatsApp.
 
-import CuadroDeMando from "@/components/dashboard/CuadroDeMando";
+import DashboardVivo from "@/components/dashboard/DashboardVivo";
 import { listarInvitados } from "@/lib/invitados";
 
-// Siempre datos frescos: el resumen debe reflejar la última respuesta recibida.
+// Siempre datos frescos en la primera carga; a partir de ahí, tiempo real.
 export const dynamic = "force-dynamic";
 
 export const metadata = {
@@ -30,14 +31,8 @@ export default async function DashboardPage() {
       </header>
 
       <div className="mt-16">
-        <CuadroDeMando invitados={invitados} />
+        <DashboardVivo invitadosIniciales={invitados} />
       </div>
-
-      <footer className="mt-20 text-center text-xs text-grafito">
-        {invitados.length} invitaciones ·{" "}
-        {invitados.reduce((n, g) => n + g.miembros.length, 0)} personas · recarga para
-        actualizar
-      </footer>
     </main>
   );
 }
