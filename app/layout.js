@@ -40,10 +40,39 @@ const pinyon = localFont({
   src: [{ path: "./fonts/PinyonScript-400.woff2", weight: "400", style: "normal" }],
 });
 
+const TITULO = "Roberto & Cristina · 15 · 05 · 2027";
+const DESCRIPCION = "Nos casamos. Tenemos el placer de invitaros a celebrar nuestro día.";
+
+// Ilustración que acompaña al enlace cuando se pega en un chat (WhatsApp,
+// iMessage, Telegram…). Es la misma que se comparte desde el panel.
+const IMAGEN_ENLACE = {
+  url: "/images/invitacion-whatsapp.jpg",
+  width: 1086,
+  height: 1448,
+  alt: "Invitación de boda de Cristina y Roberto, 15 de mayo de 2027",
+};
+
 export const metadata = {
-  title: "Roberto & Cristina · 15 · 05 · 2027",
-  description:
-    "Nos casamos. Tenemos el placer de invitaros a celebrar nuestro día.",
+  // Dirección definitiva (cristinayroberto.es redirige a www): con ella las
+  // rutas de las imágenes se convierten en URL completas, que es lo que
+  // exigen las vistas previas, y se le ahorra la redirección a quien las lee.
+  metadataBase: new URL("https://www.cristinayroberto.es"),
+  title: TITULO,
+  description: DESCRIPCION,
+  openGraph: {
+    type: "website",
+    locale: "es_ES",
+    siteName: "Cristina y Roberto",
+    title: TITULO,
+    description: DESCRIPCION,
+    images: [IMAGEN_ENLACE],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITULO,
+    description: DESCRIPCION,
+    images: [IMAGEN_ENLACE],
+  },
 };
 
 // ── Anti-parpadeo del modo noche ────────────────────────────────────────────
