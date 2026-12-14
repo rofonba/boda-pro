@@ -8,12 +8,8 @@ rules_version = '2';
 // Modelo de acceso:
 //  - GET  (un documento por su id): PÚBLICO. El invitado entra por su enlace
 //    (?id=...) y necesita leer SU documento para ver la invitación personalizada.
-//  - LIST (consultar/listar la colección entera): PÚBLICO. Lo necesita
-//    /dashboard, que no tiene login, para seguir la lista en tiempo real
-//    (onSnapshot). OJO: esto significa que la lista completa (nombres,
-//    asistencia, alergias) se puede leer sin contraseña, igual que ya se
-//    puede ver entrando en /dashboard. Para cerrarlo habría que poner login
-//    en /dashboard y volver a `request.auth != null`.
+//  - LIST (consultar/listar la colección entera): SOLO ADMIN autenticado.
+//    Así nadie sin login puede descargarse la lista completa de invitados.
 //  - UPDATE: PÚBLICO pero limitado a los campos del RSVP del propio documento
 //    (no pueden alterar el nombre ni el número de la invitación, ni añadir o
 //    quitar miembros). Deben conocer el id.
@@ -30,8 +26,8 @@ service cloud.firestore {
       // Leer UNA invitación concreta (get): público — necesario para el enlace.
       allow get: if true;
 
-      // Listar / consultar TODA la colección: público (tiempo real de /dashboard).
-      allow list: if true;
+      // Listar / consultar TODA la colección: solo administradores.
+      allow list: if request.auth != null;
 
       // RSVP público: solo los campos del formulario, y el mismo nº de miembros.
       allow update: if

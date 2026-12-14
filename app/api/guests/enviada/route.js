@@ -17,7 +17,8 @@
  * envíos a mano. Es el mismo nivel de protección que tiene /dashboard.
  *
  * Al marcar se guarda `fechaEnvio` con la hora del servidor; al desmarcar se
- * elimina. Los paneles lo ven al instante por su suscripción en tiempo real.
+ * elimina. /backstage lo ve al instante (tiempo real); /dashboard, al momento
+ * en quien lo marca y al volver a la pestaña en los demás.
  */
 
 import { FieldValue } from "firebase-admin/firestore";

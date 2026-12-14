@@ -2,14 +2,14 @@
 //
 // Sin contraseña ni login: se entra y se ve. Es un Server Component, así que
 // lee Firestore directamente en el servidor y le pasa la lista completa al
-// panel (cliente), que la pinta al instante, sin estado de "cargando", y
-// después se suscribe a Firestore para seguir los cambios en tiempo real
-// (ver DashboardVivo). Desde aquí se gestiona también el envío por WhatsApp.
+// panel (cliente), que la pinta al instante, sin estado de "cargando", y la
+// vuelve a pedir al regresar a la pestaña (ver DashboardVivo). Desde aquí se
+// gestiona también el envío por WhatsApp.
 
 import DashboardVivo from "@/components/dashboard/DashboardVivo";
 import { listarInvitados } from "@/lib/invitados";
 
-// Siempre datos frescos en la primera carga; a partir de ahí, tiempo real.
+// Siempre datos frescos: cada carga (o refresco) lee Firestore de nuevo.
 export const dynamic = "force-dynamic";
 
 export const metadata = {
