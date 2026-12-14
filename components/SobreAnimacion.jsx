@@ -343,10 +343,10 @@ export default function SobreAnimacion({ id, nombre, onRevelar, onFin }) {
           </div>
 
           {/* Destinatario, manuscrito sobre el pliegue inferior */}
-          <div className="sobre-destinatario-zona flex items-center justify-center px-6">
-            <p className="sobre-destinatario max-w-[min(70vw,28rem)] px-2 py-1 text-center font-script">
-              <span className="block text-[1.3rem] leading-none">{t("Para", "For")}:</span>
-              <span className="mt-1.5 line-clamp-2 px-1 pb-1 text-[2rem] leading-[1.15] sm:text-[2.4rem]">
+          <div className="sobre-destinatario-zona">
+            <p className="sobre-destinatario text-center font-script">
+              <span className="sobre-destinatario-para block leading-none">{t("Para", "For")}:</span>
+              <span className="sobre-destinatario-nombre mt-1 line-clamp-3 px-1 pb-1 leading-[1.12]">
                 {nombre}
               </span>
             </p>

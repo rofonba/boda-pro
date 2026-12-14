@@ -330,19 +330,63 @@ body {
   filter: drop-shadow(0 10px 12px rgba(40, 30, 10, 0.32)) drop-shadow(0 2px 3px rgba(40, 30, 10, 0.3));
 }
 
-/* Zona del destinatario: entre el lacre y la pastilla inferior */
+/* Zona del destinatario: entre el lacre y la pastilla inferior.
+   El pliegue inferior es un triángulo: cuanto más abajo, más ancho. En
+   vertical el texto se apoya abajo (donde hay sitio) y su ancho y cuerpo se
+   limitan para que ni los nombres largos pisen las costuras diagonales. En
+   horizontal el triángulo es muy ancho y el texto va centrado. */
 .sobre-destinatario-zona {
   position: absolute;
   inset-inline: 0;
   top: calc(var(--sobre-vertice) + var(--sobre-sello) / 2 + 0.5rem);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 4.9rem);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
 }
 /* Tinta de estilográfica: sin sombras; "multiply" deja asomar la fibra */
 .sobre-destinatario {
+  max-width: 52%;
   color: #2c2a27;
   opacity: 0.88;
   transform: rotate(-1.5deg);
   mix-blend-mode: multiply;
+  text-wrap: balance;
+}
+.sobre-destinatario-para {
+  font-size: clamp(1rem, 4.6vw, 1.3rem);
+}
+.sobre-destinatario-nombre {
+  font-size: clamp(1.2rem, 6.2vw, 1.75rem);
+}
+@media (orientation: landscape) {
+  .sobre-destinatario-zona {
+    align-items: center;
+  }
+  .sobre-destinatario {
+    max-width: min(60vw, 30rem);
+  }
+  .sobre-destinatario-para {
+    font-size: 1.3rem;
+  }
+  .sobre-destinatario-nombre {
+    font-size: 2.3rem;
+  }
+}
+/* Móvil apaisado: muy poca altura. El pico sube, el lacre encoge y el texto
+   se contiene para que quepa entre el lacre y la pastilla. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sobre {
+    --sobre-vertice: 40%;
+    --sobre-fuga: 125%;
+    --sobre-sello: 84px;
+  }
+  .sobre-destinatario-para {
+    font-size: 1rem;
+  }
+  .sobre-destinatario-nombre {
+    font-size: 1.45rem;
+  }
 }
 .sobre-pastilla-zona {
   position: absolute;
