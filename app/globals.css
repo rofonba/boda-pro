@@ -27,6 +27,19 @@
   --font-script: var(--font-pinyon); /* caligráfica barroca */
 }
 
+/* Los colores del tema se registran como <color> para poder interpolarlos
+   con una transición (lo usa el pliego del sobre al pasar de tinta de papel
+   a los colores del modo noche). Los valores iniciales son los de día. */
+@property --color-marfil { syntax: "<color>"; inherits: true; initial-value: #f5efe1; }
+@property --color-hueso { syntax: "<color>"; inherits: true; initial-value: #efe8da; }
+@property --color-crema { syntax: "<color>"; inherits: true; initial-value: #fdfbf6; }
+@property --color-champagne { syntax: "<color>"; inherits: true; initial-value: #c8aa6e; }
+@property --color-champagne-soft { syntax: "<color>"; inherits: true; initial-value: #ddc9a0; }
+@property --color-oro { syntax: "<color>"; inherits: true; initial-value: #b08d52; }
+@property --color-carbon { syntax: "<color>"; inherits: true; initial-value: #221f1a; }
+@property --color-grafito { syntax: "<color>"; inherits: true; initial-value: #6d685d; }
+@property --color-linea { syntax: "<color>"; inherits: true; initial-value: #e0d7c3; }
+
 /* Imagen de textura del fondo según el modo (Roberto las pone en public/images)
    Fallback: degradados sutiles que simulan papel/acuarela */
 :root,
@@ -213,48 +226,70 @@ body {
 }
 
 /* ───────── Sobre de la invitación (SobreAnimacion.jsx) ─────────
-   El sobre ocupa toda la pantalla (100vw × 100dvh) y la invitación espera
-   debajo con sus bloques ocultos. Al abrirse no hay ningún fundido de
-   pantalla: el sobre cae y lo único que queda de él es la cabecera de la
-   tarjeta, ya colocada píxel a píxel sobre la cabecera real.
+   La invitación real (<main class="pliego"> de InvitacionCompacta) ES lo que
+   sale del sobre: no hay tarjeta ni copia. Para que quede físicamente dentro,
+   el sobre no es una caja sino capas fijas sueltas, hermanas del pliego, y
+   el z-index decide el orden:
 
-   Coreografía (ms desde el toque; los tiempos de JS están en el componente):
+     40  pared trasera (forro)        ┐
+     45  pliego = la invitación real  │ todas dentro de .sobre-escena, que
+     50  bolsillo delantero           │ no crea contexto de apilamiento
+     51  sombra de la solapa          │
+     54  solapa (41 al abrirse)       │
+     55  lacre · 56 botón invisible   ┘
+
+   Coreografía (ms desde el toque; los dos temporizadores de JS están en el
+   componente):
        0– 450  el lacre se hunde (0.94), se despega y se desvanece
-     200–1250  la solapa gira 180º (pasa detrás de la tarjeta a los 90º)
-     850–2250  la tarjeta sale despacio y viaja hasta la cabecera real
-    1000–2250  el sobre entero desciende fuera de la pantalla
-    2000–2900  el papel de la tarjeta se funde con el fondo de la página
-    2000–…     los bloques de la invitación entran en cascada (95 ms entre sí)
-        3000   se desmonta el sobre
+     200–1250  la solapa gira 180º (pasa detrás del pliego a los 90º)
+     500–2400  el pliego sube y crece de 0.91 a 1 hasta su sitio final
+     700–2050  el sobre entero desciende fuera de la pantalla
+    2050–3000  el papel del pliego se funde con el fondo de la página
+        3000   se desmontan las capas y se libera el scroll
 
-   Ritmo pausado, ceremonial. Solo se animan transform y opacity (compositor,
-   60 fps en Safari iOS), con desaceleraciones largas y sin rebotes. */
+   Solo se animan transform y opacity (compositor, 60 fps en Safari iOS), con
+   desaceleraciones largas y sin rebotes. La única excepción es el modo
+   noche, donde además la tinta del pliego pasa de oscura a clara. */
 
 :root {
   --curva-seda: cubic-bezier(0.22, 1, 0.36, 1); /* sale decidida, frena largo */
   --curva-inercia: cubic-bezier(0.45, 0, 0.15, 1); /* arranca despacio, frena largo */
 }
 
-/* Geometría. --sobre-vertice: altura a la que llega el pico de la solapa (y
-   donde va el lacre). --sobre-fuga: el centro de la pantalla medido en
-   alturas de solapa (50 / vértice), para la perspectiva del giro. En vertical
-   el pico queda algo por encima del centro; en horizontal, algo por debajo. */
-.sobre {
-  --sobre-vertice: 47%;
+/* Geometría. --sobre-v: altura (0–1) del pico de la solapa, donde va el
+   lacre. --sobre-fuga: el centro de la pantalla medido en alturas de solapa
+   (50 / v), para la perspectiva del giro. --pliego-y: cuánto asoma el pliego
+   dentro del sobre. En vertical el pico queda algo por encima del centro; en
+   horizontal, algo por debajo. */
+.sobre-escena {
+  --sobre-alto: 100vh;
+  --sobre-v: 0.47;
   --sobre-fuga: 106.4%;
   --sobre-sello: clamp(104px, 30vw, 136px);
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  --pliego-y: 14vh;
+}
+@supports (height: 100dvh) {
+  .sobre-escena {
+    --sobre-alto: 100dvh;
+  }
 }
 @media (orientation: landscape) {
-  .sobre {
-    --sobre-vertice: 58%;
+  .sobre-escena {
+    --sobre-v: 0.58;
     --sobre-fuga: 86.2%;
     --sobre-sello: clamp(104px, 22vh, 148px);
+    --pliego-y: 12vh;
   }
 }
 
+/* Capa a pantalla completa (100vw × 100dvh) */
+.sobre-capa {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: var(--sobre-alto);
+}
 .sobre-pieza {
   will-change: transform, opacity;
   -webkit-backface-visibility: hidden;
@@ -275,7 +310,6 @@ body {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: inherit;
   background-image: url("/textures/algodon.jpeg");
   background-size: 760px;
   mix-blend-mode: multiply;
@@ -285,13 +319,13 @@ body {
 
 /* ── Pliegues (triángulos que se encuentran bajo el vértice) ── */
 .sobre-pliegue-izq {
-  clip-path: polygon(0 0, 50% calc(var(--sobre-vertice) - 2%), 0 100%);
+  clip-path: polygon(0 0, 50% calc(var(--sobre-v) * 100% - 2%), 0 100%);
 }
 .sobre-pliegue-der {
-  clip-path: polygon(100% 0, 50% calc(var(--sobre-vertice) - 2%), 100% 100%);
+  clip-path: polygon(100% 0, 50% calc(var(--sobre-v) * 100% - 2%), 100% 100%);
 }
 .sobre-pliegue-inf {
-  clip-path: polygon(0 100%, 50% calc(var(--sobre-vertice) - 2%), 100% 100%);
+  clip-path: polygon(0 100%, 50% calc(var(--sobre-v) * 100% - 2%), 100% 100%);
 }
 .sobre-triangulo {
   clip-path: polygon(0 0, 100% 0, 50% 100%);
@@ -301,7 +335,7 @@ body {
   filter: drop-shadow(0 -3px 5px rgba(60, 45, 20, 0.16)) drop-shadow(0 -1px 1px rgba(60, 45, 20, 0.1));
 }
 .sobre-solapa-sombra {
-  height: calc(var(--sobre-vertice) + 2.5%);
+  height: calc(var(--sobre-alto) * (var(--sobre-v) + 0.025));
   background: linear-gradient(180deg, rgba(60, 45, 20, 0) 55%, rgba(60, 45, 20, 0.3) 100%);
   filter: blur(7px);
   transform: translate3d(0, 8px, 0);
@@ -310,7 +344,7 @@ body {
 /* Solapa: el marco pone la perspectiva con el punto de fuga en el centro de
    la pantalla; dentro, la solapa solo gira. */
 .sobre-solapa-marco {
-  height: var(--sobre-vertice);
+  height: calc(var(--sobre-alto) * var(--sobre-v));
   perspective: 2200px;
   perspective-origin: 50% var(--sobre-fuga);
 }
@@ -318,9 +352,9 @@ body {
 /* Lacre: UNA sola regla de centrado (left/top + márgenes negativos, sin
    transform), para que la animación del sello no la pise en Safari iOS. */
 .sobre-sello-ancla {
-  position: absolute;
+  position: fixed;
   left: 50%;
-  top: var(--sobre-vertice);
+  top: calc(var(--sobre-alto) * var(--sobre-v));
   width: var(--sobre-sello);
   height: var(--sobre-sello);
   margin: calc(var(--sobre-sello) / -2) 0 0 calc(var(--sobre-sello) / -2);
@@ -339,7 +373,7 @@ body {
 .sobre-destinatario-zona {
   position: absolute;
   inset-inline: 0;
-  top: calc(var(--sobre-vertice) + var(--sobre-sello) / 2 + 0.5rem);
+  top: calc(var(--sobre-v) * 100% + var(--sobre-sello) / 2 + 0.5rem);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 4.9rem);
   display: flex;
   justify-content: center;
@@ -387,10 +421,11 @@ body {
 /* Móvil apaisado: muy poca altura. El pico sube, el lacre encoge y el texto
    se contiene para que quepa entre el lacre y la pastilla. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .sobre {
-    --sobre-vertice: 40%;
+  .sobre-escena {
+    --sobre-v: 0.4;
     --sobre-fuga: 125%;
     --sobre-sello: 84px;
+    --pliego-y: 0vh;
   }
   .sobre-destinatario {
     --dest-nombre: 1.7rem;
@@ -405,18 +440,64 @@ body {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 1.75rem);
 }
 
-/* ── Estado en reposo de las piezas que luego se animan ── */
-.sobre-tarjeta-contenido {
-  transform: scale3d(0.62, 0.62, 1);
+/* ── El pliego: la invitación real dentro del sobre ──
+   Mientras hay sobre, <main class="pliego"> está metido en el bolsillo:
+   desplazado hacia abajo, al 91 % y con fondo de papel. Al abrir sube y
+   crece hasta transform nulo, que es exactamente su posición de siempre: al
+   quitar las clases no cambia ni un píxel. */
+.sobre-cerrado .pliego,
+.sobre-abriendo .pliego {
+  position: relative;
+  z-index: 45;
+  transform-origin: 50% 0;
+  transform: translate3d(0, var(--pliego-y), 0) scale3d(0.91, 0.91, 1);
+  will-change: transform;
 }
-/* Copia en tinta (colores fijos del papel) y copia con los colores del tema:
-   se cruzan mientras el papel se funde. De día ambas tintas coinciden. */
-.sobre-tinta {
+/* Papel del pliego: crema de algodón con la textura muy tenue (un velo crema
+   por encima de la imagen). Es una capa propia para poder fundirla solo con
+   opacity. */
+.sobre-cerrado .pliego::before,
+.sobre-abriendo .pliego::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 4px 4px 0 0;
+  background-color: #faf7f2;
+  background-image:
+    linear-gradient(rgba(250, 247, 242, 0.72), rgba(250, 247, 242, 0.72)),
+    url("/textures/algodon.jpeg");
+  background-size: auto, 760px;
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(60, 45, 20, 0.06), 0 -10px 30px -12px rgba(40, 30, 10, 0.35);
+  will-change: opacity;
+}
+/* Sobre papel crema la tinta es siempre la de día, también en modo noche.
+   Las variables están registradas como <color> (abajo) para que, al soltar
+   este ajuste, pasen a los colores del tema con una transición suave a la
+   vez que se funde el papel. De día no cambia nada. */
+.sobre-cerrado .pliego,
+.sobre-abriendo:not(.sobre-fundiendo) .pliego {
+  --color-marfil: #f5efe1;
+  --color-hueso: #efe8da;
+  --color-crema: #fdfbf6;
+  --color-champagne: #c8aa6e;
+  --color-champagne-soft: #ddc9a0;
+  --color-oro: #b08d52;
   --color-carbon: #221f1a;
   --color-grafito: #6d685d;
+  --color-linea: #e0d7c3;
 }
-.sobre-cabecera-tema {
-  opacity: 0;
+.sobre-fundiendo .pliego {
+  transition:
+    --color-marfil 950ms var(--curva-seda),
+    --color-hueso 950ms var(--curva-seda),
+    --color-crema 950ms var(--curva-seda),
+    --color-champagne 950ms var(--curva-seda),
+    --color-champagne-soft 950ms var(--curva-seda),
+    --color-oro 950ms var(--curva-seda),
+    --color-carbon 950ms var(--curva-seda),
+    --color-grafito 950ms var(--curva-seda),
+    --color-linea 950ms var(--curva-seda);
 }
 
 /* ── Keyframes ── */
@@ -428,71 +509,44 @@ body {
 @keyframes sobre-solapa {
   to { transform: rotateX(-180deg); }
 }
-/* La solapa pasa detrás de la tarjeta al cruzar los 90º */
+/* La solapa pasa detrás del pliego al cruzar los 90º */
 @keyframes sobre-solapa-z {
-  to { z-index: 0; }
+  to { z-index: 41; }
 }
+/* 165vh y no 110: la solapa abierta sobresale casi media pantalla por
+   encima del sobre y también tiene que acabar fuera. */
 @keyframes sobre-caer {
-  to { transform: translate3d(0, 110vh, 0); }
+  to { transform: translate3d(0, 165vh, 0); }
 }
-/* --tarjeta-dx / --tarjeta-dy: distancia hasta la cabecera real, medida por
-   el componente justo antes de abrir. */
-@keyframes sobre-tarjeta {
-  to { transform: translate3d(var(--tarjeta-dx, 0px), var(--tarjeta-dy, -30vh), 0); }
-}
-@keyframes sobre-tarjeta-contenido {
-  to { transform: scale3d(1, 1, 1); }
-}
-@keyframes sobre-papel-fundir {
-  to { transform: scale3d(1.12, 1.12, 1); opacity: 0; }
-}
-@keyframes sobre-aparecer {
-  to { opacity: 1; }
+@keyframes pliego-subir {
+  to { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
 }
 @keyframes sobre-desaparecer {
   to { opacity: 0; }
 }
 
-/* ── Disparo: una sola clase en la raíz arranca toda la coreografía ── */
+/* ── Disparo: una sola clase en .sobre-escena arranca toda la coreografía ── */
 .sobre-abriendo .sobre-sello { animation: sobre-sello 450ms cubic-bezier(0.3, 0, 0.2, 1) forwards; }
 .sobre-abriendo .sobre-solapa { animation: sobre-solapa 1050ms var(--curva-seda) 200ms forwards; }
 .sobre-abriendo .sobre-solapa-sombra { animation: sobre-desaparecer 420ms ease-out 200ms forwards; }
-.sobre-abriendo .sobre-cuerpo { animation: sobre-caer 1250ms cubic-bezier(0.5, 0, 0.3, 1) 1000ms forwards; }
+.sobre-abriendo .sobre-cuerpo { animation: sobre-caer 1350ms cubic-bezier(0.5, 0, 0.3, 1) 700ms forwards; }
 /* El cambio de z-index cae a los 337 ms: con esa curva, la solapa cruza los
    90º al 13 % de su giro (200 + 1050 × 0,13). */
 .sobre-abriendo .sobre-solapa-marco {
   animation:
-    sobre-caer 1250ms cubic-bezier(0.5, 0, 0.3, 1) 1000ms forwards,
+    sobre-caer 1350ms cubic-bezier(0.5, 0, 0.3, 1) 700ms forwards,
     sobre-solapa-z 1ms linear 337ms forwards;
 }
-.sobre-abriendo .sobre-tarjeta { animation: sobre-tarjeta 1400ms var(--curva-inercia) 850ms forwards; }
-.sobre-abriendo .sobre-tarjeta-contenido { animation: sobre-tarjeta-contenido 1400ms var(--curva-inercia) 850ms forwards; }
-.sobre-abriendo .sobre-tarjeta-papel { animation: sobre-papel-fundir 900ms var(--curva-seda) 2000ms forwards; }
-.sobre-abriendo .sobre-cabecera-tinta { animation: sobre-desaparecer 900ms var(--curva-seda) 2000ms forwards; }
-.sobre-abriendo .sobre-cabecera-tema { animation: sobre-aparecer 900ms var(--curva-seda) 2000ms forwards; }
+.sobre-abriendo .pliego { animation: pliego-subir 1900ms var(--curva-inercia) 500ms forwards; }
+/* .sobre-fundiendo la añade el componente a los 2050 ms, con el sobre ya fuera */
+.sobre-fundiendo .pliego::before { animation: sobre-desaparecer 950ms var(--curva-seda) forwards; }
 
-/* Con movimiento reducido: solo un fundido corto de todo el sobre */
-.sobre-cerrando {
+/* Con movimiento reducido no se mueve nada: el pliego ya está en su sitio y
+   las capas del sobre se funden encima. */
+.sobre-cerrando .sobre-capa,
+.sobre-cerrando .sobre-sello-ancla {
   transition: opacity 380ms ease-out;
   opacity: 0;
-}
-
-/* ── Entrada en cascada de la invitación (InvitacionCompacta.jsx) ──
-   Cada bloque lleva su índice en --i. Al acabar, la animación no deja ningún
-   transform residual (fill "backwards"), así que no altera el layout. */
-.cascada-oculta .cascada-bloque {
-  opacity: 0;
-}
-.cascada-entra .cascada-bloque {
-  animation: cascada-subir 900ms var(--curva-seda) calc(var(--i, 0) * 95ms) backwards;
-}
-@keyframes cascada-subir {
-  from { opacity: 0; transform: translate3d(0, 16px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-@keyframes cascada-fundido {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 /* Brillo especular que recorre el lacre cada ~4 s */
@@ -512,8 +566,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .sello-brillo {
     animation: none;
-  }
-  .cascada-entra .cascada-bloque {
-    animation: cascada-fundido 300ms ease-out backwards;
   }
 }

@@ -20,16 +20,6 @@ function Separator() {
   );
 }
 
-// Bloque de la entrada en cascada: `i` es su turno (70 ms entre bloques,
-// ver .cascada-bloque en globals.css).
-function Bloque({ i, className = "", children }) {
-  return (
-    <div className={`cascada-bloque ${className}`} style={{ "--i": i }}>
-      {children}
-    </div>
-  );
-}
-
 /**
  * "Modo invitación": lo que ve un invitado al entrar por su enlace personal.
  *
@@ -38,65 +28,43 @@ function Bloque({ i, className = "", children }) {
  * pasar a la web completa. El cambio de vista lo gestiona HomeClient (estado
  * `modo`). Contacto y regalo son los mismos componentes de la web completa.
  *
- * Está coordinada con el sobre (SobreAnimacion) a través de `entrada`:
- *  • "cerrado":   sobre delante; todo oculto e inerte, solo se ve el fondo.
- *  • "revelando": la tarjeta ya llegó arriba; los bloques entran en cascada.
- *                 La cabecera real sigue oculta: la que se ve es la de la
- *                 tarjeta, colocada exactamente encima.
- *  • "fuera":     el sobre se ha desmontado y la cabecera real toma el relevo.
+ * Este <main> es el "pliego" que sale del sobre (SobreAnimacion lo envuelve
+ * y lo coloca dentro del bolsillo con la clase .pliego, ver globals.css). No
+ * hay ninguna copia: lo que emerge es esta misma página, entera.
  *
- * @param {{ onVerTodo: () => void, entrada?: "cerrado" | "revelando" | "fuera" }} props
+ * @param {{ onVerTodo: () => void, inerte?: boolean }} props
+ *   inerte: el sobre sigue cerrado delante; no se puede tocar ni enfocar.
  */
-export default function InvitacionCompacta({ onVerTodo, entrada = "fuera" }) {
+export default function InvitacionCompacta({ onVerTodo, inerte = false }) {
   const { t } = useLanguage();
-  const oculta = entrada === "cerrado";
 
   return (
-    <main
-      inert={oculta}
-      className={`${CAJA_INVITACION} pb-24 pt-20 sm:pt-16 ${oculta ? "cascada-oculta" : "cascada-entra"}`}
-    >
-      {/* Cabecera breve: monograma y fecha. El sobre la localiza por el
-          atributo data-* para saber adónde llevar la tarjeta (la mide en el
-          momento de abrir, así que el margen superior puede cambiarse aquí
-          sin tocar el sobre). En móvil el pt-20 de <main> la deja por debajo
-          del selector ES/EN, que es fijo y si no rozaría el monograma. */}
-      <CabeceraInvitacion
-        data-cabecera-invitacion
-        className={entrada === "fuera" ? "" : "opacity-0"}
-      />
+    <main inert={inerte} className={`pliego ${CAJA_INVITACION} pb-24 pt-20 sm:pt-16`}>
+      {/* Cabecera breve: monograma y fecha. En móvil el pt-20 de <main> la
+          deja por debajo del selector ES/EN, que es fijo. */}
+      <CabeceraInvitacion />
 
       {/* Bienvenida (saludo dinámico con los nombres del grupo) */}
-      <Bloque i={0}>
-        <GuestGreeting />
-      </Bloque>
+      <GuestGreeting />
 
       {/* 1. Confirmación de asistencia */}
-      <Bloque i={1}>
-        <Separator />
-        <RsvpFormComplete />
-      </Bloque>
+      <Separator />
+      <RsvpFormComplete />
 
       {/* 2. Información de la boda: fecha, calendario, lugares y cómo llegar */}
-      <Bloque i={2}>
-        <Separator />
-        <KeyInfo />
-      </Bloque>
+      <Separator />
+      <KeyInfo />
 
       {/* 3. Contacto (teléfonos de lib/event.js) */}
-      <Bloque i={3}>
-        <Separator />
-        <WhatsAppContact />
-      </Bloque>
+      <Separator />
+      <WhatsAppContact />
 
       {/* 4. Regalo / luna de miel (IBAN de lib/event.js) */}
-      <Bloque i={4}>
-        <Separator />
-        <GiftSection />
-      </Bloque>
+      <Separator />
+      <GiftSection />
 
       {/* Pasar a la web completa */}
-      <Bloque i={5} className="mt-12 flex flex-col items-center gap-6 text-center">
+      <div className="mt-12 flex flex-col items-center gap-6 text-center">
         <button
           type="button"
           onClick={onVerTodo}
@@ -110,16 +78,14 @@ export default function InvitacionCompacta({ onVerTodo, entrada = "fuera" }) {
             "Schedule of the day, map, parking, dress code and frequently asked questions."
           )}
         </p>
-      </Bloque>
+      </div>
 
-      <Bloque i={6}>
-        <footer className="mt-20 text-center">
-          <div className="font-script text-4xl text-carbon">{BODA.novios.monograma}</div>
-          <p className="mt-3 text-xs tracking-luxe text-grafito uppercase">
-            {t(BODA.fecha.largo, "15 May 2027")}
-          </p>
-        </footer>
-      </Bloque>
+      <footer className="mt-20 text-center">
+        <div className="font-script text-4xl text-carbon">{BODA.novios.monograma}</div>
+        <p className="mt-3 text-xs tracking-luxe text-grafito uppercase">
+          {t(BODA.fecha.largo, "15 May 2027")}
+        </p>
+      </footer>
     </main>
   );
 }

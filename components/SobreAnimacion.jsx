@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import CabeceraInvitacion, { CAJA_INVITACION } from "./CabeceraInvitacion";
 import { useLanguage } from "./i18n/LanguageProvider";
 
 /**
@@ -10,39 +9,39 @@ import { useLanguage } from "./i18n/LanguageProvider";
  * Solo lo monta HomeClient en "modo invitación" (enlace con ?id= válido), así
  * que nunca aparece en la web general ni en los paneles.
  *
- * El sobre ocupa toda la pantalla, de borde a borde, e InvitacionCompacta
- * espera debajo con todo oculto. Al abrirlo (toque o deslizar hacia arriba):
+ * Envuelve a la invitación real (InvitacionCompacta, que recibe como hijo) y
+ * la mete DENTRO del sobre: no hay tarjeta ni copia de nada. Lo que sale del
+ * bolsillo al abrir es el propio <main class="pliego"> de la página, que sube
+ * y crece hasta su posición de siempre; cuando el sobre termina de caer, la
+ * página ya está ahí, sin relevo ni cambio de componente.
  *
- *  1. el lacre se hunde y se despega, la solapa gira, la tarjeta sale y el
- *     sobre entero cae fuera de la pantalla;
- *  2. la tarjeta lleva dentro una copia exacta de la cabecera de la invitación
- *     y viaja hasta colocarse justo encima de la real (se mide en `abrir`);
- *  3. su papel se funde con el fondo y avisa a la página (`onRevelar`) para
- *     que los bloques entren en cascada;
- *  4. se desmonta (`onFin`) y la cabecera real aparece en ese mismo render:
- *     como ambas coinciden píxel a píxel, el relevo no se ve.
+ * Para que el pliego quede entre la pared trasera y el bolsillo, el sobre no
+ * es una caja sino capas fijas sueltas, hermanas del pliego (un contenedor
+ * fijo crearía su propio contexto de apilamiento y lo impediría). El orden,
+ * la geometría y toda la coreografía están en globals.css; aquí solo se pone
+ * la clase de la fase en .sobre-escena y hay dos temporizadores.
  *
- * La coreografía es una sola clase (.sobre-abriendo) que dispara animaciones
- * de transform/opacity en globals.css; aquí solo hay dos temporizadores. La
- * geometría (vértice de la solapa, pliegues, tamaño del lacre) también vive
- * en globals.css, en variables que cambian entre vertical y horizontal.
- * Con prefers-reduced-motion no hay movimiento: un fundido corto y listo.
+ * Fases: "cerrado" → "abriendo" → "fundiendo" (el papel del pliego se funde
+ * con el fondo) → "fuera". Con prefers-reduced-motion: "cerrado" → "cerrando"
+ * (sin movimiento, las capas se funden) → "fuera".
  *
- * Construcción (de atrás hacia delante): forro → tarjeta → bolsillo delantero
- * (pliegues izquierdo, derecho e inferior, destinatario manuscrito y pastilla
- * de ayuda) → sombra de la solapa → solapa (con cara trasera propia para el
- * giro 3D) → lacre. El papel es crema fijo de día y de noche.
+ * `children` es una función que recibe si el sobre sigue cerrado, para que
+ * la invitación se marque como inerte mientras no se pueda ver.
  */
 
-// ── Paleta fija del sobre ───────────────────────────────────────────────────
-const ORO = "#c8aa6e";
-const ORO_OSCURO = "#9c7d45";
-
 // ── Tiempos (ms). Deben coincidir con las animaciones de globals.css ───────
-const REVELAR = 2000; // la tarjeta ya está arriba: empieza la cascada
-const FIN = 3000; // todo ha terminado: se desmonta el sobre
+const FUNDIR = 2050; // el sobre ya ha salido: el papel del pliego se funde
+const FIN = 3000; // todo ha terminado: se desmontan las capas
 const FUNDIDO_REDUCIDO = 400; // con movimiento reducido
 const UMBRAL_DESLIZAR = 36; // px hacia arriba para abrir con el dedo
+
+const CLASE_FASE = {
+  cerrado: "sobre-cerrado",
+  abriendo: "sobre-abriendo",
+  fundiendo: "sobre-abriendo sobre-fundiendo",
+  cerrando: "sobre-cerrando",
+  fuera: "",
+};
 
 const claveSesion = (id) => `sobre_abierto_${id}`;
 
@@ -169,28 +168,23 @@ function SelloLacre() {
 }
 
 // ── Componente ──────────────────────────────────────────────────────────────
-export default function SobreAnimacion({ id, nombre, onRevelar, onFin }) {
+export default function SobreAnimacion({ id, nombre, children }) {
   const { t } = useLanguage();
-  // "cerrado" → "abriendo" (o "cerrando" con movimiento reducido) → "fuera"
   const [fase, setFase] = useState("cerrado");
-  const raiz = useRef(null);
-  const copiaCabecera = useRef(null);
   const inicioY = useRef(null);
   const temporizadores = useRef([]);
 
   // Si ya se abrió en esta sesión (recarga, cambio de idioma…), no se repite.
   useEffect(() => {
     try {
-      if (sessionStorage.getItem(claveSesion(id))) {
-        setFase("fuera");
-        onFin?.();
-      }
+      if (sessionStorage.getItem(claveSesion(id))) setFase("fuera");
     } catch {
       // Sin sessionStorage se muestra igualmente; solo se repetiría al recargar.
     }
-  }, [id, onFin]);
+  }, [id]);
 
-  // Sin scroll de fondo mientras el sobre esté delante.
+  // Sin scroll mientras haya sobre. Al terminar se libera sin más: el pliego
+  // ya ocupa su sitio definitivo, así que no cambia ninguna altura.
   useEffect(() => {
     if (fase === "fuera") return;
     const previo = document.body.style.overflow;
@@ -198,7 +192,7 @@ export default function SobreAnimacion({ id, nombre, onRevelar, onFin }) {
     return () => {
       document.body.style.overflow = previo;
     };
-  }, [fase]);
+  }, [fase === "fuera"]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => temporizadores.current.forEach(clearTimeout), []);
 
@@ -213,31 +207,16 @@ export default function SobreAnimacion({ id, nombre, onRevelar, onFin }) {
     const despues = (fn, ms) => temporizadores.current.push(setTimeout(fn, ms));
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // Sin movimiento: la página aparece ya y el sobre se funde encima.
-      onFin?.();
       setFase("cerrando");
       despues(() => setFase("fuera"), FUNDIDO_REDUCIDO);
       return;
     }
 
-    // Destino de la tarjeta: la distancia entre el centro de su copia de la
-    // cabecera y el centro de la cabecera real de la página.
+    // El pliego sale desde arriba del todo de la página.
     if (window.scrollY !== 0) window.scrollTo({ top: 0, behavior: "instant" });
-    const real = document.querySelector("[data-cabecera-invitacion]")?.getBoundingClientRect();
-    const copia = copiaCabecera.current?.getBoundingClientRect();
-    if (real && copia && raiz.current) {
-      const dx = real.left + real.width / 2 - (copia.left + copia.width / 2);
-      const dy = real.top + real.height / 2 - (copia.top + copia.height / 2);
-      raiz.current.style.setProperty("--tarjeta-dx", `${dx}px`);
-      raiz.current.style.setProperty("--tarjeta-dy", `${dy}px`);
-    }
-
     setFase("abriendo");
-    despues(() => onRevelar?.(), REVELAR);
-    despues(() => {
-      setFase("fuera");
-      onFin?.();
-    }, FIN);
+    despues(() => setFase("fundiendo"), FUNDIR);
+    despues(() => setFase("fuera"), FIN);
   };
 
   // Deslizar hacia arriba sobre cualquier punto de la pantalla también abre.
@@ -255,177 +234,129 @@ export default function SobreAnimacion({ id, nombre, onRevelar, onFin }) {
     inicioY.current = null;
   };
 
-  if (fase === "fuera") return null;
-
-  const abriendo = fase === "abriendo";
-
   return (
-    <div
-      ref={raiz}
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("Invitación", "Invitation")}
-      onPointerDown={alPulsar}
-      onPointerMove={alMover}
-      onPointerUp={alSoltar}
-      onPointerCancel={alSoltar}
-      className={`sobre fixed inset-0 z-50 touch-none overflow-hidden select-none ${
-        abriendo ? "sobre-abriendo" : ""
-      } ${fase === "cerrando" ? "sobre-cerrando" : ""}`}
-    >
-      {/* El sobre entero es el botón: vale tocar el lacre o el papel. No lleva
-          transform propio: cada pieza es hermana de las demás y su z-index
-          decide el orden, de modo que la tarjeta sale de DENTRO del bolsillo
-          y por delante de la solapa ya abierta. */}
-      <button
-        type="button"
-        onClick={abrir}
-        disabled={fase !== "cerrado"}
-        aria-label={t("Abrir el sobre", "Open the envelope")}
-        className="absolute inset-0 block h-full w-full cursor-pointer touch-none outline-none disabled:cursor-default"
-      >
-        {/* a) Forro interior: champán oscuro */}
-        <div
-          className="sobre-cuerpo sobre-pieza absolute inset-0"
-          style={{
-            zIndex: 0,
-            background: "linear-gradient(170deg, #cdb582 0%, #b89a5e 45%, #a98a4f 100%)",
-            boxShadow: "inset 0 24px 40px -18px rgba(0,0,0,0.4)",
-          }}
-        />
-
-        {/* b) Tarjeta interior. Tres capas: el papel (se funde al final) y la
-            cabecera de la invitación por duplicado (tinta → tema). Va en la
-            mitad alta para que, al girar la solapa, el monograma asome por
-            la V del bolsillo. */}
-        <div
-          className="sobre-tarjeta sobre-pieza absolute inset-x-0 top-[10%] bottom-[40%] mx-auto w-[min(84vw,34rem)]"
-          style={{ zIndex: 1 }}
-        >
+    // Contenedor estático a propósito: sin position, z-index ni transform,
+    // para no crear contexto de apilamiento. Se queda siempre montado (aunque
+    // ya no haya sobre) para que la invitación no se vuelva a montar.
+    <div className={`sobre-escena ${CLASE_FASE[fase]}`}>
+      {fase !== "fuera" && (
+        <>
+          {/* a) Pared trasera: forro champán. z 40 */}
           <div
             aria-hidden
-            className="sobre-tarjeta-papel sobre-papel sobre-pieza absolute inset-0 rounded-[4px]"
+            className="sobre-capa sobre-cuerpo sobre-pieza"
             style={{
-              boxShadow:
-                "0 22px 36px -18px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.14), inset 0 0 0 1px rgba(255,255,255,0.85)",
+              zIndex: 40,
+              background: "linear-gradient(170deg, #cdb582 0%, #b89a5e 45%, #a98a4f 100%)",
+              boxShadow: "inset 0 24px 40px -18px rgba(0,0,0,0.4)",
             }}
-          >
-            {/* Doble filete dorado */}
-            <span
-              className="absolute inset-3 rounded-[2px]"
-              style={{ boxShadow: `0 0 0 1px ${ORO}, inset 0 0 0 1px rgba(200,170,110,0.55)` }}
-            />
-            <span
-              className="absolute inset-[18px] rounded-[1px]"
-              style={{ boxShadow: `0 0 0 0.5px ${ORO_OSCURO}` }}
-            />
-          </div>
+          />
 
-          {/* Copia de la cabecera, centrada en la tarjeta y con la misma caja
-              que la página para que parta las líneas igual. Empieza reducida
-              (cabe en la tarjeta) y llega a tamaño real. */}
-          <div aria-hidden className="absolute top-1/2 left-1/2 w-screen -translate-x-1/2 -translate-y-1/2">
-            <div className="sobre-tarjeta-contenido sobre-pieza">
-              <div ref={copiaCabecera} className={`${CAJA_INVITACION} grid`}>
-                <CabeceraInvitacion
-                  as="div"
-                  className="sobre-cabecera-tinta sobre-tinta sobre-pieza [grid-area:1/1]"
-                />
-                <CabeceraInvitacion
-                  as="div"
-                  className="sobre-cabecera-tema sobre-pieza [grid-area:1/1]"
-                />
-              </div>
+          {/* b) Entre medias (z 45) va el pliego: la invitación real, abajo. */}
+
+          {/* c) Bolsillo delantero: pliegues izquierdo, derecho e inferior. z 50 */}
+          <div aria-hidden className="sobre-capa sobre-cuerpo sobre-pieza select-none" style={{ zIndex: 50 }}>
+            <div className="sobre-papel sobre-pliegue-izq absolute inset-0" style={{ "--papel-angulo": "100deg" }} />
+            <div className="sobre-papel sobre-pliegue-der absolute inset-0" style={{ "--papel-angulo": "260deg" }} />
+            <div className="sobre-sombra-pliegue absolute inset-0">
+              <div className="sobre-papel sobre-pliegue-inf absolute inset-0" style={{ "--papel-angulo": "0deg" }} />
+            </div>
+
+            {/* Destinatario, manuscrito sobre el pliegue inferior */}
+            <div className="sobre-destinatario-zona">
+              <p className="sobre-destinatario text-center font-script" data-largo={largoDestinatario(nombre)}>
+                <span className="sobre-destinatario-para block leading-none">{t("Para", "For")}:</span>
+                <span className="sobre-destinatario-nombre mt-1 line-clamp-3 px-1 pb-1 leading-[1.12]">
+                  {nombre}
+                </span>
+              </p>
+            </div>
+
+            {/* Pastilla de ayuda */}
+            <div className="sobre-pastilla-zona flex justify-center px-4">
+              <span
+                className="rounded-full px-5 py-2.5 font-sans text-[0.62rem] font-medium tracking-[0.24em] whitespace-nowrap uppercase"
+                style={{
+                  backgroundColor: "#f7f4ee",
+                  color: "#5a564d",
+                  boxShadow:
+                    "0 0 0 1px rgba(60,45,20,0.06), 0 1px 2px rgba(60,45,20,0.1), 0 8px 18px -10px rgba(60,45,20,0.35)",
+                }}
+              >
+                {t("Toca el sello para abrir", "Tap the seal to open")}
+              </span>
             </div>
           </div>
-        </div>
 
-        {/* c) Bolsillo delantero: pliegues izquierdo, derecho e inferior */}
-        <div className="sobre-cuerpo sobre-pieza absolute inset-0" style={{ zIndex: 2 }}>
-          <div className="sobre-papel sobre-pliegue-izq absolute inset-0" style={{ "--papel-angulo": "100deg" }} />
-          <div className="sobre-papel sobre-pliegue-der absolute inset-0" style={{ "--papel-angulo": "260deg" }} />
-          <div className="sobre-sombra-pliegue absolute inset-0">
-            <div className="sobre-papel sobre-pliegue-inf absolute inset-0" style={{ "--papel-angulo": "0deg" }} />
-          </div>
-
-          {/* Destinatario, manuscrito sobre el pliegue inferior */}
-          <div className="sobre-destinatario-zona">
-            <p
-              className="sobre-destinatario text-center font-script"
-              data-largo={largoDestinatario(nombre)}
-            >
-              <span className="sobre-destinatario-para block leading-none">{t("Para", "For")}:</span>
-              <span className="sobre-destinatario-nombre mt-1 line-clamp-3 px-1 pb-1 leading-[1.12]">
-                {nombre}
-              </span>
-            </p>
-          </div>
-
-          {/* Pastilla de ayuda */}
-          <div className="sobre-pastilla-zona flex justify-center px-4">
-            <span
-              className="rounded-full px-5 py-2.5 font-sans text-[0.62rem] font-medium tracking-[0.24em] whitespace-nowrap uppercase"
-              style={{
-                backgroundColor: "#f7f4ee",
-                color: "#5a564d",
-                boxShadow:
-                  "0 0 0 1px rgba(60,45,20,0.06), 0 1px 2px rgba(60,45,20,0.1), 0 8px 18px -10px rgba(60,45,20,0.35)",
-              }}
-            >
-              {t("Toca el sello para abrir", "Tap the seal to open")}
-            </span>
-          </div>
-        </div>
-
-        {/* d) Sombra que la solapa proyecta sobre el bolsillo */}
-        <div
-          aria-hidden
-          className="sobre-solapa-sombra sobre-triangulo sobre-pieza absolute inset-x-0 top-0"
-          style={{ zIndex: 2 }}
-        />
-
-        {/* e) Solapa. El marco da la perspectiva, cae con el cuerpo y cambia
-            de z-index al abrirse; dentro, la solapa solo gira. Caras frontal
-            y trasera separadas para que Safari iOS no muestre la equivocada. */}
-        <div className="sobre-solapa-marco sobre-pieza absolute inset-x-0 top-0" style={{ zIndex: 4 }}>
+          {/* d) Sombra que la solapa proyecta sobre el bolsillo. z 51 */}
           <div
-            className="sobre-solapa absolute inset-0 origin-top"
-            style={{
-              transformStyle: "preserve-3d",
-              WebkitTransformStyle: "preserve-3d",
-              willChange: "transform",
-            }}
-          >
-            {/* Cara frontal (papel) */}
-            <div
-              className="sobre-papel sobre-triangulo absolute inset-0"
-              style={{
-                "--papel-angulo": "180deg",
-                backfaceVisibility: "hidden",
-                WebkitBackfaceVisibility: "hidden",
-              }}
-            />
-            {/* Cara trasera (forro), ya girada 180º. Gira sobre su propio
-                centro, así que el triángulo va invertido para que coincida
-                con la cara frontal una vez girado. */}
-            <div
-              className="absolute inset-0"
-              style={{
-                clipPath: "polygon(0 100%, 100% 100%, 50% 0)",
-                background: "linear-gradient(180deg, #b89a5e 0%, #cdb582 100%)",
-                transform: "rotateX(180deg)",
-                backfaceVisibility: "hidden",
-                WebkitBackfaceVisibility: "hidden",
-              }}
-            />
-          </div>
-        </div>
+            aria-hidden
+            className="sobre-capa sobre-solapa-sombra sobre-triangulo sobre-pieza"
+            style={{ zIndex: 51 }}
+          />
 
-        {/* Lacre: centrado en el vértice de la solapa (.sobre-sello-ancla) */}
-        <div className="sobre-sello-ancla" style={{ zIndex: 5 }}>
-          <SelloLacre />
-        </div>
-      </button>
+          {/* e) Solapa. z 54, y 41 (detrás del pliego) al cruzar los 90º. El
+              marco da la perspectiva y cae con el cuerpo; dentro, la solapa
+              solo gira. Caras frontal y trasera separadas para que Safari
+              iOS no muestre la equivocada. */}
+          <div aria-hidden className="sobre-capa sobre-solapa-marco sobre-pieza" style={{ zIndex: 54 }}>
+            <div
+              className="sobre-solapa absolute inset-0 origin-top"
+              style={{
+                transformStyle: "preserve-3d",
+                WebkitTransformStyle: "preserve-3d",
+                willChange: "transform",
+              }}
+            >
+              {/* Cara frontal (papel) */}
+              <div
+                className="sobre-papel sobre-triangulo absolute inset-0"
+                style={{
+                  "--papel-angulo": "180deg",
+                  backfaceVisibility: "hidden",
+                  WebkitBackfaceVisibility: "hidden",
+                }}
+              />
+              {/* Cara trasera (forro), ya girada 180º. Gira sobre su propio
+                  centro, así que el triángulo va invertido para que coincida
+                  con la cara frontal una vez girado. */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  clipPath: "polygon(0 100%, 100% 100%, 50% 0)",
+                  background: "linear-gradient(180deg, #b89a5e 0%, #cdb582 100%)",
+                  transform: "rotateX(180deg)",
+                  backfaceVisibility: "hidden",
+                  WebkitBackfaceVisibility: "hidden",
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Lacre: centrado en el vértice de la solapa (.sobre-sello-ancla). z 55 */}
+          <div aria-hidden className="sobre-sello-ancla" style={{ zIndex: 55 }}>
+            <SelloLacre />
+          </div>
+
+          {/* Botón invisible a pantalla completa: recoge el toque y el gesto
+              de deslizar. Sigue delante hasta el final para que nadie toque
+              la invitación a medio salir. z 56 */}
+          <button
+            type="button"
+            onClick={abrir}
+            onPointerDown={alPulsar}
+            onPointerMove={alMover}
+            onPointerUp={alSoltar}
+            onPointerCancel={alSoltar}
+            disabled={fase !== "cerrado"}
+            aria-label={t("Abrir el sobre", "Open the envelope")}
+            className="sobre-capa block cursor-pointer touch-none bg-transparent outline-none select-none disabled:cursor-default"
+            style={{ zIndex: 56 }}
+          />
+        </>
+      )}
+
+      {children(fase === "cerrado")}
     </div>
   );
 }
