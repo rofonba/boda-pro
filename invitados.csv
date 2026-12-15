@@ -58,7 +58,7 @@ Nº,Quién,Relación
 57,Isabel,Pareja 19
 58,Inma,Pareja 20
 59,Nacho,Pareja 20
-60,Tio Pepe,Pareja 21
+60,Tío Pepe,Pareja 21
 61,Carmensin,Pareja 21
 62,Tia Conchin,
 63,Begoña,Pareja 22
@@ -161,11 +161,11 @@ Nº,Quién,Relación
 160,Manu,Pareja 48
 161,Paula,Pareja 48
 162,Lluc,Pareja 49
-163,Acompañante,Pareja 49
+163, ,Pareja 49
 164,Rocío,Pareja 50
 165,Edu,Pareja 50
-166,Pablo,
-167,Javi,
+166,Pablo Sabater,
+167,Javi Sabater,
 168,Matt Bialosky,
 169,Myke Sanderson,
 170,James Day,Pareja 51
@@ -209,3 +209,4 @@ Nº,Quién,Relación
 208,Pepe,
 209,Pablo,
 210,Raúl,
+211,Wences
